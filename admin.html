@@ -1,6 +1,9 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پنل پخش منفرد</title>
-<style>*{font-family:Tahoma,sans-serif}body{margin:0 auto;max-width:420px;padding:10px;background:#0d291d;color:#fff}button{border:0;border-radius:10px;padding:10px;margin:3px;background:#ffc22e;color:#231a00;font-weight:700}.i{background:#fffdf6;color:#14261d;border-radius:12px;padding:8px;margin:6px 0}h2{font-size:15px}</style></head><body>
-<h1>پنل پخش منفرد</h1><p id="top"></p><div id="acts"></div><p id="msg" role="status"></p><div id="list"></div>
+<style>*{box-sizing:border-box;font-family:Tahoma,sans-serif}body{margin:0 auto;max-width:420px;min-height:100vh;padding:12px;background:radial-gradient(circle at 85% 0,#2f7a57,#0d291d 60%) #0d291d;color:#fff}
+h1{font-size:18px}h2{font-size:14px;color:#ffd451}#top,textarea{background:#fffdf6;color:#14261d;border-radius:18px;padding:12px;font-weight:700;line-height:2;white-space:pre-line}textarea{width:100%;height:120px}
+#acts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button{border:0;border-radius:14px;padding:12px 6px;background:#ffc22e;color:#231a00;font-weight:700}button:active{transform:scale(.94)}
+#acts button{min-height:62px;background:#ffffff1c;border:1px solid #ffffff33;color:#fff}.i{background:#fffdf6;color:#14261d;border-radius:14px;padding:10px;margin:7px 0;font-size:13px}[hidden]{display:none!important}</style></head><body>
+<h1>پنل پخش منفرد</h1><p id="top"></p><div id="acts"></div><div id="bulk" hidden><p>از اکسل سه ستون «موبایل، نام، محله» را کپی و اینجا بچسبانید:</p><textarea id="rowsText"></textarea><button id="bulkSave">ثبت گروهی</button></div><p id="msg" role="status"></p><div id="list"></div>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
 const fa = n => Number(n).toLocaleString('fa-IR'), $ = id => document.getElementById(id);
@@ -27,18 +30,22 @@ function section(title, items, text, label, fn) {
   items.forEach(x => { const d = el('div', text(x), 'i'); d.append(el('br', ''), btn(label, () => fn(x))); $('list').append(d); });
 }
 function draw(r) {
-  $('top').textContent = 'سرمایه: ' + fa(r.capital) + ' تومان | انبار: ' + fa(r.stock) + ' کارتن' + (r.stock <= 0 ? ' (خرید ثبت کنید)' : '');
+  $('top').textContent = 'نقدی: ' + fa(r.price.cash) + ' | اعتباری: ' + fa(r.price.cash + r.price.diff) + '\nمشتریان: ' + fa(r.customers) + ' | سفارش باز: ' + fa(r.orders.length) + '\n' + 'سرمایه: ' + fa(r.capital) + ' تومان | انبار: ' + fa(r.stock) + ' کارتن' + (r.stock <= 0 ? ' (خرید ثبت کنید)' : '');
   $('list').replaceChildren();
   section('سفارش‌های باز', r.orders, x => x.name + ' | ' + fa(x.qty) + ' کارتن ' + x.type + ' | شکسته ' + fa(x.broken), 'ثبت وزن', x => ask('weigh', [['weight', 'وزن واقعی (کیلو)'], ['broken', 'تعداد شکسته‌ی تحویل‌گرفته']], { id: x.id }));
   section('اعلام پرداخت', r.claims, x => x.name + ' | ' + fa(x.amount), 'تأیید', x => confirm('پول رسیده؟') && send({ action: 'claim', row: x.row }));
   section('بدهکاران', r.debts, x => x.name + ' | ' + x.phone + ' | ' + fa(x.amount), 'ثبت پرداخت', x => ask('pay', [['amount', 'مبلغ دریافتی']], { phone: x.phone }));
   section('صف پیامک', r.sms, x => x.phone + ' | ' + x.text, 'ارسال', x => { location.href = 'sms:' + x.phone + '?body=' + encodeURIComponent(x.text); setTimeout(() => confirm('ارسال شد؟') && send({ action: 'sent', row: x.row }), 1500); });
 }
-[['خرید بار', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])],
+[['قیمت روز', () => ask('settings', [['cash', 'قیمت نقدی (خالی = بدون تغییر)'], ['diff', 'اختلاف اعتباری'], ['avg', 'میانگین وزن کارتن'], ['card', 'شماره کارت']])],
+ ['ثبت گروهی', () => $('bulk').hidden = !$('bulk').hidden],
+ ['گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])],
+ ['خرید بار', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])],
  ['سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qty', 'تعداد کارتن']], { type: confirm('اعتباری است؟') ? 'credit' : 'cash' })],
  ['مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله']])],
  ['واریز سرمایه', () => ask('money', [['amount', 'مبلغ']], { text: 'سرمایه' })],
  ['هزینه', () => ask('money', [['text', 'شرح هزینه'], ['amount', 'مبلغ']], { out: true })],
  ['تازه‌سازی', () => send()]].forEach(([t, f]) => $('acts').append(btn(t, f)));
+$('bulkSave').onclick = () => send({ action: 'bulk', text: $('rowsText').value });
 send();
 </script></body></html>

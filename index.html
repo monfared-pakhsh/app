@@ -1,20 +1,28 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>پخش منفرد</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@500;800;900&display=swap">
 <style>
-*{box-sizing:border-box;font-family:Vazirmatn,Tahoma,sans-serif}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d291d;color:#fff}
-main{width:min(100%,390px);padding:12px}.r{display:flex;gap:8px;margin:8px 0;align-items:center}.c{flex:1;background:#fffdf6;color:#14261d;border-radius:20px;padding:8px;text-align:center}
-b.big{display:block;font-size:30px}button,input{border:0;border-radius:12px;padding:10px;font-size:15px}button{background:#ffc22e;color:#231a00;font-weight:800}button:active{transform:scale(.94)}button:disabled{opacity:.5}
-input{width:100%;margin:5px 0}.c button{width:100%}[hidden]{display:none!important}h1{font-size:19px;text-align:center}
+*{box-sizing:border-box;font-family:Vazirmatn,Tahoma,sans-serif}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#06150f;color:#fff}
+main{width:min(100% - 12px,390px);min-height:390px;padding:10px;border-radius:34px;background:radial-gradient(circle at 85% 0%,#2f7a57,#0d291d 70%);box-shadow:0 20px 50px #0008}
+header{display:flex;align-items:center;gap:9px}header img{width:42px;height:42px}h1{margin:0;font-size:16px;font-weight:900}small{font-size:11px;color:#cfe3d8}
+.pill{margin-right:auto;text-align:center;font-size:10px;font-weight:800}.pill b{display:block;background:#ffc22e;color:#231a00;border-radius:99px;padding:3px 9px}
+.r{display:flex;gap:9px;margin:8px 0}.c,.s{flex:1;text-align:center;border-radius:22px;padding:8px}.c{background:#fffdf6;color:#14261d;font-size:13px;font-weight:800}
+.s{background:#ffffff1a;border:1px solid #ffffff30;font-size:12px}.s div{display:flex;justify-content:center;align-items:center;gap:9px}.s b{font-size:24px;min-width:30px}
+.big{display:block;font-size:30px;font-weight:900}.off{height:18px;font-size:11px;color:#c62828}
+button,input{border:0;border-radius:14px;padding:10px;font-size:13px;font-weight:800}button{background:#ffc22e;color:#231a00}button:active{transform:scale(.93)}button:disabled{opacity:.55}
+.s button{width:36px;height:36px;padding:0;border-radius:50%;font-size:21px}.c button{width:100%;height:52px;font-size:16px;background:linear-gradient(135deg,#ffd451,#ff9d0a)}#br{background:linear-gradient(135deg,#1f6b4a,#0d3524);color:#fff}
+.r>button{flex:1}input{width:100%;margin:5px 0}[hidden]{display:none!important}
+#open,#bal{background:#fff0d1;color:#6b2d00;border-radius:14px;padding:7px 10px;margin:6px 0;font-size:12px}#bal:empty{display:none}
+#led{position:fixed;inset:0;overflow:auto;background:#fffdf6;color:#14261d;padding:20px;font-size:13px}#msg{text-align:center;font-size:12px;margin:2px}
 </style></head><body><main>
-<h1>پخش تخم مرغ منفرد</h1>
+<header><img src="icon-192.png" alt=""><div><h1>پخش تخم مرغ منفرد</h1><small id="info"></small></div><div class="pill"><b>تحویل ۱ ساعته</b><span id="avg"></span></div></header>
 <section id="reg" hidden>
 <input id="phone" type="tel" placeholder="شماره موبایل"><input id="name" placeholder="فامیل / نام سوپری"><input id="area" placeholder="محله"><input id="ref" placeholder="کد معرف">
 <div class="r"><button id="loc">ثبت موقعیت مغازه</button><button id="go">ثبت و ورود</button></div>
 <small>اگر پخش قبلاً شما را ثبت کرده، فقط موبایل را بزنید.</small></section>
 <section id="dash" hidden>
-<div id="info"></div>
-<div class="r"><div class="c">نقدی<b class="big" id="cash"></b><button id="bc">🚚 بیار!</button></div><div class="c">اعتباری ۳ روزه<b class="big" id="cred"></b><button id="br">🚚 بیار!</button></div></div>
-<div class="r">کارتن <button data-k="q" data-d="1">+</button><b id="q"></b><button data-k="q" data-d="-1">−</button> شکسته <button data-k="b" data-d="1">+</button><b id="b"></b><button data-k="b" data-d="-1">−</button></div>
+<div class="r"><div class="c">نقدی<span class="big" id="cash"></span>تومان / کیلو<div class="off" id="off"></div><button id="bc"></button></div><div class="c">اعتباری ۳ روزه<span class="big" id="cred"></span>تومان / کیلو<div class="off"></div><button id="br"></button></div></div>
+<div class="r"><div class="s">تعداد کارتن<div><button data-k="q" data-d="1">+</button><b id="q"></b><button data-k="q" data-d="-1">−</button></div></div><div class="s">شکستهٔ قبلی<div><button data-k="b" data-d="1">+</button><b id="b"></b><button data-k="b" data-d="-1">−</button></div></div></div>
 <div id="open" hidden><p id="pre"></p><button id="cancel">لغو سفارش</button></div>
 <p id="bal"></p><div class="r"><button id="copy">کپی کارت</button><button id="claim">پرداخت کردم</button><button id="hist">گردش حساب</button></div>
 <div id="led" hidden></div>
@@ -38,7 +46,9 @@ async function load(data = { action: 'state' }) { const r = await call(data); if
 function draw() {
   $('reg').hidden = !!me; $('dash').hidden = !me || !s; if (!s) return;
   const o = s.open, off = v.q > 1 ? Math.min(v.q, 5) * 1000 : 0;
-  $('info').textContent = s.name + ' | ' + new Date().toLocaleDateString('fa-IR') + ' | کارتن حدود ' + fa(s.avg) + ' کیلو | تحویل ۱ ساعته';
+  $('info').textContent = s.name + ' · ' + new Date().toLocaleDateString('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('avg').textContent = 'کارتن حدود ' + fa(s.avg) + ' کیلو';
+  $('off').textContent = off ? ['', '', '🎁', '✨', '🔥', '🎉'][Math.min(v.q, 5)] + ' ' + fa(off) + ' تخفیف' : '';
   $('cash').textContent = fa(s.cash - off); $('cred').textContent = fa(s.cash + s.diff);
   $('cash').style.color = ['', '', '#1565c0', '#7b1fa2', '#ad1457', '#c62828'][Math.min(v.q, 5)];
   $('q').textContent = fa(v.q); $('b').textContent = fa(v.b);
@@ -48,7 +58,7 @@ function draw() {
   $('open').hidden = !o;
   if (o) $('pre').textContent = 'پیش‌فاکتور ' + fa(o.qty) + ' کارتن: ' + fa(o.est) + ' تومان (کسر شکسته ' + fa(o.cut) + ') کارت: ' + s.card;
   $('bal').textContent = s.balance > 0 ? 'مانده: ' + fa(s.balance) + ' تومان. تسویه‌ی شما، تأمین بار فردای ماست 🙏' : '';
-  $('led').replaceChildren(...s.ledger.map(x => Object.assign(document.createElement('p'), { textContent: x.date + ' | ' + x.text + ' | ' + fa(x.amount) })));
+  $('led').replaceChildren(...s.ledger.map(x => Object.assign(document.createElement('p'), { textContent: x.date + ' | ' + x.text + ' | ' + fa(x.amount) })), Object.assign(document.createElement('button'), { textContent: 'بستن' }));
 }
 $('loc').onclick = () => navigator.geolocation.getCurrentPosition(p => { pos = { lat: p.coords.latitude, lng: p.coords.longitude }; $('msg').textContent = 'موقعیت ثبت شد ✓'; }, () => $('msg').textContent = 'لوکیشن گوشی را روشن کنید');
 $('go').onclick = async () => {
@@ -63,6 +73,7 @@ $('cancel').onclick = () => load({ action: 'cancel' });
 $('claim').onclick = async () => { const a = prompt('چند تومان واریز کردید؟', s.balance || ''); if (a && await load({ action: 'claim', amount: a })) $('msg').textContent = 'ثبت شد؛ پس از تأیید از مانده کم می‌شود'; };
 $('copy').onclick = () => navigator.clipboard.writeText(s.card).then(() => $('msg').textContent = 'کارت کپی شد ✓');
 $('hist').onclick = () => $('led').hidden = !$('led').hidden;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 draw(); if (me) load();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me) load(); });
 </script></body></html>
