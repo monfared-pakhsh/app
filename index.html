@@ -1,0 +1,68 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>پخش منفرد</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box;font-family:Vazirmatn,Tahoma,sans-serif}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d291d;color:#fff}
+main{width:min(100%,390px);padding:12px}.r{display:flex;gap:8px;margin:8px 0;align-items:center}.c{flex:1;background:#fffdf6;color:#14261d;border-radius:20px;padding:8px;text-align:center}
+b.big{display:block;font-size:30px}button,input{border:0;border-radius:12px;padding:10px;font-size:15px}button{background:#ffc22e;color:#231a00;font-weight:800}button:active{transform:scale(.94)}button:disabled{opacity:.5}
+input{width:100%;margin:5px 0}.c button{width:100%}[hidden]{display:none!important}h1{font-size:19px;text-align:center}
+</style></head><body><main>
+<h1>پخش تخم مرغ منفرد</h1>
+<section id="reg" hidden>
+<input id="phone" type="tel" placeholder="شماره موبایل"><input id="name" placeholder="فامیل / نام سوپری"><input id="area" placeholder="محله"><input id="ref" placeholder="کد معرف">
+<div class="r"><button id="loc">ثبت موقعیت مغازه</button><button id="go">ثبت و ورود</button></div>
+<small>اگر پخش قبلاً شما را ثبت کرده، فقط موبایل را بزنید.</small></section>
+<section id="dash" hidden>
+<div id="info"></div>
+<div class="r"><div class="c">نقدی<b class="big" id="cash"></b><button id="bc">🚚 بیار!</button></div><div class="c">اعتباری ۳ روزه<b class="big" id="cred"></b><button id="br">🚚 بیار!</button></div></div>
+<div class="r">کارتن <button data-k="q" data-d="1">+</button><b id="q"></b><button data-k="q" data-d="-1">−</button> شکسته <button data-k="b" data-d="1">+</button><b id="b"></b><button data-k="b" data-d="-1">−</button></div>
+<div id="open" hidden><p id="pre"></p><button id="cancel">لغو سفارش</button></div>
+<p id="bal"></p><div class="r"><button id="copy">کپی کارت</button><button id="claim">پرداخت کردم</button><button id="hist">گردش حساب</button></div>
+<div id="led" hidden></div>
+</section><p id="msg" role="status"></p></main>
+<script>
+const API = 'آدرس_وب_اپ_اینجا';
+const $ = id => document.getElementById(id), fa = n => Number(n).toLocaleString('fa-IR');
+let me = JSON.parse(localStorage.getItem('me') || 'null'), s, pos = {}, v = { q: 1, b: 0 }, busy = false;
+$('ref').value = new URLSearchParams(location.search).get('ref') || localStorage.getItem('ref') || '';
+localStorage.setItem('ref', $('ref').value);
+async function call(data) {
+  if (busy) return; busy = true; $('msg').textContent = 'کمی صبر کنید…';
+  try {
+    const r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ ...me, ...data }) })).json();
+    if (r.error) throw new Error(r.error);
+    $('msg').textContent = ''; return r;
+  } catch (e) { $('msg').textContent = e.message === 'Failed to fetch' ? 'اینترنت را بررسی کنید' : e.message; }
+  finally { busy = false; }
+}
+async function load(data = { action: 'state' }) { const r = await call(data); if (r) { s = r; draw(); } return r; }
+function draw() {
+  $('reg').hidden = !!me; $('dash').hidden = !me || !s; if (!s) return;
+  const o = s.open, off = v.q > 1 ? Math.min(v.q, 5) * 1000 : 0;
+  $('info').textContent = s.name + ' | ' + new Date().toLocaleDateString('fa-IR') + ' | کارتن حدود ' + fa(s.avg) + ' کیلو | تحویل ۱ ساعته';
+  $('cash').textContent = fa(s.cash - off); $('cred').textContent = fa(s.cash + s.diff);
+  $('cash').style.color = ['', '', '#1565c0', '#7b1fa2', '#ad1457', '#c62828'][Math.min(v.q, 5)];
+  $('q').textContent = fa(v.q); $('b').textContent = fa(v.b);
+  $('bc').disabled = $('br').disabled = !!o;
+  $('bc').textContent = o && o.type === 'نقدی' ? 'چشم، تو راهیم' : '🚚 بیار!';
+  $('br').textContent = o && o.type === 'اعتباری' ? 'چشم، تو راهیم' : '🚚 بیار!';
+  $('open').hidden = !o;
+  if (o) $('pre').textContent = 'پیش‌فاکتور ' + fa(o.qty) + ' کارتن: ' + fa(o.est) + ' تومان (کسر شکسته ' + fa(o.cut) + ') کارت: ' + s.card;
+  $('bal').textContent = s.balance > 0 ? 'مانده: ' + fa(s.balance) + ' تومان. تسویه‌ی شما، تأمین بار فردای ماست 🙏' : '';
+  $('led').replaceChildren(...s.ledger.map(x => Object.assign(document.createElement('p'), { textContent: x.date + ' | ' + x.text + ' | ' + fa(x.amount) })));
+}
+$('loc').onclick = () => navigator.geolocation.getCurrentPosition(p => { pos = { lat: p.coords.latitude, lng: p.coords.longitude }; $('msg').textContent = 'موقعیت ثبت شد ✓'; }, () => $('msg').textContent = 'لوکیشن گوشی را روشن کنید');
+$('go').onclick = async () => {
+  const phone = $('phone').value;
+  const r = await call({ action: 'register', phone, name: $('name').value, area: $('area').value, ref: $('ref').value, ...pos });
+  if (r) { me = { phone, token: r.token }; localStorage.setItem('me', JSON.stringify(me)); load(); }
+};
+document.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { const k = x.dataset.k; v[k] = Math.max(k === 'q' ? 1 : 0, v[k] + +x.dataset.d); draw(); });
+const order = type => load({ action: 'order', type, qty: v.q, broken: v.b });
+$('bc').onclick = () => order('cash'); $('br').onclick = () => order('credit');
+$('cancel').onclick = () => load({ action: 'cancel' });
+$('claim').onclick = async () => { const a = prompt('چند تومان واریز کردید؟', s.balance || ''); if (a && await load({ action: 'claim', amount: a })) $('msg').textContent = 'ثبت شد؛ پس از تأیید از مانده کم می‌شود'; };
+$('copy').onclick = () => navigator.clipboard.writeText(s.card).then(() => $('msg').textContent = 'کارت کپی شد ✓');
+$('hist').onclick = () => $('led').hidden = !$('led').hidden;
+draw(); if (me) load();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) load(); });
+</script></body></html>
