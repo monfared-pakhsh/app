@@ -20,7 +20,7 @@ input{width:100%;margin:5px 0}.c button{width:100%}[hidden]{display:none!importa
 <div id="led" hidden></div>
 </section><p id="msg" role="status"></p></main>
 <script>
-const API = 'آدرس_وب_اپ_اینجا';
+const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
 const $ = id => document.getElementById(id), fa = n => Number(n).toLocaleString('fa-IR');
 let me = JSON.parse(localStorage.getItem('me') || 'null'), s, pos = {}, v = { q: 1, b: 0 }, busy = false;
 $('ref').value = new URLSearchParams(location.search).get('ref') || localStorage.getItem('ref') || '';
