@@ -74,6 +74,7 @@ $('claim').onclick = async () => { const a = prompt('چند تومان واری�
 $('copy').onclick = () => navigator.clipboard.writeText(s.card).then(() => $('msg').textContent = 'کارت کپی شد ✓');
 $('hist').onclick = () => $('led').hidden = !$('led').hidden;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if (!matchMedia('(display-mode: standalone)').matches) document.addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
 draw(); if (me) load();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me) load(); });
 </script></body></html>

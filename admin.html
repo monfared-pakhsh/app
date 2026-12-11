@@ -1,10 +1,18 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پنل پخش منفرد</title>
-<style>*{box-sizing:border-box;font-family:Tahoma,sans-serif}body{margin:0 auto;max-width:420px;min-height:100vh;padding:12px;background:radial-gradient(circle at 85% 0,#2f7a57,#0d291d 60%) #0d291d;color:#fff}
-h1{font-size:18px}h2{font-size:14px;color:#ffd451}#top,textarea{background:#fffdf6;color:#14261d;border-radius:18px;padding:12px;font-weight:700;line-height:2;white-space:pre-line}textarea{width:100%;height:120px}
-#acts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button{border:0;border-radius:14px;padding:12px 6px;background:#ffc22e;color:#231a00;font-weight:700}button:active{transform:scale(.94)}
-#acts button{min-height:62px;background:#ffffff1c;border:1px solid #ffffff33;color:#fff}.i{background:#fffdf6;color:#14261d;border-radius:14px;padding:10px;margin:7px 0;font-size:13px}[hidden]{display:none!important}</style></head><body>
-<h1>پنل پخش منفرد</h1><p id="top"></p><div id="acts"></div><div id="bulk" hidden><p>از اکسل سه ستون «موبایل، نام، محله» را کپی و اینجا بچسبانید:</p><textarea id="rowsText"></textarea><button id="bulkSave">ثبت گروهی</button></div><p id="msg" role="status"></p><div id="list"></div>
+<style>*{box-sizing:border-box;font-family:Tahoma,sans-serif}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#06150f;color:#fff}
+main{width:min(100% - 12px,390px);padding:12px;border-radius:34px;background:radial-gradient(circle at 85% 0,#2f7a57,#0d291d 70%)}
+header{display:flex;align-items:center;gap:8px}header img{width:42px}h1{font-size:16px;margin:0;flex:1}
+button{border:0;border-radius:14px;padding:10px;background:#ffc22e;color:#231a00;font-weight:700}button:active{transform:scale(.93)}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}.g div{background:#fffdf6;color:#14261d;border-radius:16px;padding:8px 2px;text-align:center;font-size:11px}.g div b{display:block;font-size:17px}
+#tiles button{height:76px;background:#ffffff1c;border:1px solid #ffffff33;color:#fff}#tiles b{display:block;font-size:22px;color:#ffd451}
+#view{position:fixed;inset:0;overflow:auto;padding:16px;background:#0d291d}.i{background:#fffdf6;color:#14261d;border-radius:14px;padding:10px;margin:8px 0;font-size:13px}
+textarea{width:100%;height:120px}#msg{text-align:center;font-size:12px;min-height:16px}[hidden]{display:none!important}</style>
+<link rel="manifest" href="admin.webmanifest"></head><body><main>
+<header><img src="icon-192.png" alt=""><h1>پنل پخش منفرد</h1><button id="full">تمام‌صفحه</button></header>
+<div class="g" id="top"></div><div class="g" id="tiles"></div><p id="msg" role="status"></p></main>
+<div id="view" hidden><button id="close">‹ بازگشت</button><h2 id="title"></h2><div id="list"></div></div>
 <script>
+
 const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
 const fa = n => Number(n).toLocaleString('fa-IR'), $ = id => document.getElementById(id);
 const admin = prompt('رمز پنل');
@@ -23,29 +31,37 @@ function ask(action, fields, extra = {}) {
   for (const [k, label] of fields) { const a = prompt(label); if (a === null) return; d[k] = a; }
   send(d);
 }
+let data, current;
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
 const btn = (text, fn) => Object.assign(el('button', text), { onclick: fn });
-function section(title, items, text, label, fn) {
-  $('list').append(el('h2', title));
-  items.forEach(x => { const d = el('div', text(x), 'i'); d.append(el('br', ''), btn(label, () => fn(x))); $('list').append(d); });
-}
+const card = (text, ...buttons) => { const d = el('div', text, 'i'); d.append(el('br', ''), ...buttons); return d; };
+const views = {
+  orders: ['سفارش‌های باز', r => r.orders.map(x => card(x.name + ' | ' + fa(x.qty) + ' کارتن ' + x.type + ' | شکسته ' + fa(x.broken), btn('ثبت وزن', () => ask('weigh', [['weight', 'وزن واقعی (کیلو)'], ['broken', 'تعداد شکسته‌ی تحویل‌گرفته']], { id: x.id }))))],
+  claims: ['تأیید پرداخت', r => r.claims.map(x => card(x.name + ' | ' + fa(x.amount), btn('تأیید', () => confirm('پول رسیده؟') && send({ action: 'claim', row: x.row }))))],
+  debts: ['بدهکاران', r => r.debts.map(x => card(x.name + ' | ' + x.phone + ' | ' + fa(x.amount), btn('ثبت پرداخت', () => ask('pay', [['amount', 'مبلغ دریافتی']], { phone: x.phone }))))],
+  sms: ['صف پیامک', r => r.sms.map(x => card(x.phone + ' | ' + x.text, btn('ارسال', () => { location.href = 'sms:' + x.phone + '?body=' + encodeURIComponent(x.text); setTimeout(() => confirm('ارسال شد؟') && send({ action: 'sent', row: x.row }), 1500); })))],
+  customers: ['مشتریان', () => {
+    const area = el('textarea', ''); area.placeholder = 'ثبت گروهی: ستون‌های موبایل، نام، محله را از اکسل بچسبانید';
+    return [btn('مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله']])),
+      btn('سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qty', 'تعداد کارتن']], { type: confirm('اعتباری است؟') ? 'credit' : 'cash' })),
+      btn('گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])), area, btn('ثبت گروهی', () => send({ action: 'bulk', text: area.value }))];
+  }],
+  money: ['سرمایه و هزینه', () => [btn('واریز سرمایه', () => ask('money', [['amount', 'مبلغ']], { text: 'سرمایه' })), btn('ثبت هزینه', () => ask('money', [['text', 'شرح هزینه'], ['amount', 'مبلغ']], { out: true }))]]
+};
+function open_(k) { current = k; if (!data) return; $('title').textContent = views[k][0]; $('list').replaceChildren(...views[k][1](data)); $('view').hidden = false; }
+function tile(label, big, fn) { const b = btn(label, fn); b.prepend(el('b', big)); return b; }
 function draw(r) {
-  $('top').textContent = 'نقدی: ' + fa(r.price.cash) + ' | اعتباری: ' + fa(r.price.cash + r.price.diff) + '\nمشتریان: ' + fa(r.customers) + ' | سفارش باز: ' + fa(r.orders.length) + '\n' + 'سرمایه: ' + fa(r.capital) + ' تومان | انبار: ' + fa(r.stock) + ' کارتن' + (r.stock <= 0 ? ' (خرید ثبت کنید)' : '');
-  $('list').replaceChildren();
-  section('سفارش‌های باز', r.orders, x => x.name + ' | ' + fa(x.qty) + ' کارتن ' + x.type + ' | شکسته ' + fa(x.broken), 'ثبت وزن', x => ask('weigh', [['weight', 'وزن واقعی (کیلو)'], ['broken', 'تعداد شکسته‌ی تحویل‌گرفته']], { id: x.id }));
-  section('اعلام پرداخت', r.claims, x => x.name + ' | ' + fa(x.amount), 'تأیید', x => confirm('پول رسیده؟') && send({ action: 'claim', row: x.row }));
-  section('بدهکاران', r.debts, x => x.name + ' | ' + x.phone + ' | ' + fa(x.amount), 'ثبت پرداخت', x => ask('pay', [['amount', 'مبلغ دریافتی']], { phone: x.phone }));
-  section('صف پیامک', r.sms, x => x.phone + ' | ' + x.text, 'ارسال', x => { location.href = 'sms:' + x.phone + '?body=' + encodeURIComponent(x.text); setTimeout(() => confirm('ارسال شد؟') && send({ action: 'sent', row: x.row }), 1500); });
+  data = r;
+  $('top').replaceChildren(...[['سرمایه (تومان)', r.capital], ['انبار (کارتن)', r.stock], ['قیمت نقدی', r.price.cash]].map(([t, n]) => { const d = el('div', t); d.prepend(el('b', fa(n))); return d; }));
+  $('tiles').replaceChildren(
+    tile('سفارش باز', fa(r.orders.length), () => open_('orders')), tile('تأیید پرداخت', fa(r.claims.length), () => open_('claims')), tile('بدهکاران', fa(r.debts.length), () => open_('debts')),
+    tile('خرید بار', '+', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])),
+    tile('مشتریان', fa(r.customers), () => open_('customers')), tile('صف پیامک', fa(r.sms.length), () => open_('sms')),
+    tile('قیمت روز', '✎', () => ask('settings', [['cash', 'قیمت نقدی (خالی = بدون تغییر)'], ['diff', 'اختلاف اعتباری'], ['avg', 'میانگین وزن کارتن'], ['card', 'شماره کارت']])),
+    tile('سرمایه و هزینه', '±', () => open_('money')), tile('تازه‌سازی', '↻', () => send()));
+  if (!$('view').hidden) open_(current);
 }
-[['قیمت روز', () => ask('settings', [['cash', 'قیمت نقدی (خالی = بدون تغییر)'], ['diff', 'اختلاف اعتباری'], ['avg', 'میانگین وزن کارتن'], ['card', 'شماره کارت']])],
- ['ثبت گروهی', () => $('bulk').hidden = !$('bulk').hidden],
- ['گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])],
- ['خرید بار', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])],
- ['سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qty', 'تعداد کارتن']], { type: confirm('اعتباری است؟') ? 'credit' : 'cash' })],
- ['مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله']])],
- ['واریز سرمایه', () => ask('money', [['amount', 'مبلغ']], { text: 'سرمایه' })],
- ['هزینه', () => ask('money', [['text', 'شرح هزینه'], ['amount', 'مبلغ']], { out: true })],
- ['تازه‌سازی', () => send()]].forEach(([t, f]) => $('acts').append(btn(t, f)));
-$('bulkSave').onclick = () => send({ action: 'bulk', text: $('rowsText').value });
+$('close').onclick = () => $('view').hidden = true;
+$('full').onclick = () => document.documentElement.requestFullscreen();
 send();
 </script></body></html>
