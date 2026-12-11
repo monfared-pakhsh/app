@@ -36,7 +36,7 @@ const el = (tag, text, cls) => Object.assign(document.createElement(tag), { text
 const btn = (text, fn) => Object.assign(el('button', text), { onclick: fn });
 const card = (text, ...buttons) => { const d = el('div', text, 'i'); d.append(el('br', ''), ...buttons); return d; };
 const views = {
-  orders: ['سفارش‌های باز', r => r.orders.map(x => card(x.name + ' | ' + fa(x.qty) + ' کارتن ' + x.type + ' | شکسته ' + fa(x.broken), btn('ثبت وزن', () => ask('weigh', [['weight', 'وزن واقعی (کیلو)'], ['broken', 'تعداد شکسته‌ی تحویل‌گرفته']], { id: x.id }))))],
+  orders: ['سفارش‌های باز', r => r.orders.map(x => card(x.name + ' | ' + fa(x.qty) + ' کارتن ' + x.type + ' | شکسته ' + fa(x.broken), btn('ثبت وزن', () => ask('weigh', [['weight', 'وزن بار «' + x.name + '» - ' + fa(x.qty) + ' کارتن (کیلو)'], ['broken', 'شکسته‌ی تحویل‌گرفته از «' + x.name + '»']], { id: x.id }))))],
   claims: ['تأیید پرداخت', r => r.claims.map(x => card(x.name + ' | ' + fa(x.amount), btn('تأیید', () => confirm('پول رسیده؟') && send({ action: 'claim', row: x.row }))))],
   debts: ['بدهکاران', r => r.debts.map(x => card(x.name + ' | ' + x.phone + ' | ' + fa(x.amount), btn('ثبت پرداخت', () => ask('pay', [['amount', 'مبلغ دریافتی']], { phone: x.phone }))))],
   sms: ['صف پیامک', r => r.sms.map(x => card(x.phone + ' | ' + x.text, btn('ارسال', () => { location.href = 'sms:' + x.phone + '?body=' + encodeURIComponent(x.text); setTimeout(() => confirm('ارسال شد؟') && send({ action: 'sent', row: x.row }), 1500); })))],
@@ -64,4 +64,11 @@ function draw(r) {
 $('close').onclick = () => $('view').hidden = true;
 $('full').onclick = () => document.documentElement.requestFullscreen();
 send();
+setInterval(async () => {
+  if (busy || document.hidden || !data || (!$('view').hidden && current === 'customers')) return;
+  try {
+    const r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ admin }) })).json();
+    if (!r.error && !busy) draw(r);
+  } catch (e) {}
+}, 30000);
 </script></body></html>
