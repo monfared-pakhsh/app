@@ -25,32 +25,38 @@ input,select{width:100%;margin:5px 0;background:#fffdf6;color:#14261d}[hidden]{d
 <small id="hint">اگر داخل فروشگاه هستید، ثبت موقعیت را هم بزنید. اطلاعاتی که پخش قبلاً ثبت کرده، با زدن موبایل خودکار می‌آید.</small></section>
 <section id="dash" hidden>
 <div class="r"><div class="c">نقدی<span class="big" id="cash"></span>تومان / کیلو<div class="off" id="off"></div><div class="st"><button data-k="c" data-d="1">+</button><b id="qc"></b><button data-k="c" data-d="-1">−</button></div></div>
-<div class="c">اعتباری ۳ روزه<span class="big" id="cred"></span>تومان / کیلو<div class="off"></div><div class="st"><button data-k="d" data-d="1">+</button><b id="qd"></b><button data-k="d" data-d="-1">−</button></div></div></div>
-<p style="margin:0;text-align:center;font-size:10px;line-height:1.9">🌹 قیمت اعتباری برای پوشش نوسان قیمت و خرید نسیهٔ گران‌تر از مرغداری است. با تسویهٔ به‌موقع، تأمین بار شما ادامه دارد. سپاس ❤️</p>
+<div class="c">اعتباری ۳ روزه<span class="big" id="cred"></span>تومان / کیلو<div class="off" id="cnote" style="color:#6b2d00"></div><div class="st"><button data-k="d" data-d="1">+</button><b id="qd"></b><button data-k="d" data-d="-1">−</button></div></div></div>
 <div class="r"><div class="s">شکستهٔ قبلی<div><button data-k="b" data-d="1">+</button><b id="b"></b><button data-k="b" data-d="-1">−</button></div></div><button id="go"></button></div>
 <div id="open" hidden><span id="pre"></span><br><button id="cancel">لغو سفارش</button></div>
-<p id="bal"></p><div class="r"><button id="copy">کپی کارت</button><button id="claim">پرداخت کردم</button><button id="hist">گردش حساب</button></div>
+<p id="stale" style="text-align:center;font-size:12px;margin:4px;color:#ffd451">⏳ قیمت‌ها در حال به‌روزرسانی…</p><p id="bal"></p><div class="r"><button id="copy">کپی کارت</button><button id="claim">پرداخت کردم</button><button id="hist">گردش حساب</button></div>
 <div id="led" hidden></div></section><p id="msg" role="status"></p></main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
 const $ = id => document.getElementById(id), fa = n => Number(n).toLocaleString('fa-IR');
 const digits = x => String(x).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-let me = get('me'), s = me ? get('s') : null, pos = {}, v = { c: 1, d: 0, b: 0 }, busy = false, version = 0, seen = 0;
+let fresh = false, me = get('me'), s = me ? get('s') : null, pos = {}, v = { c: 1, d: 0, b: 0 }, busy = false, version = 0, seen = 0;
 $('ref').value = new URLSearchParams(location.search).get('ref') || localStorage.getItem('ref') || '';
 localStorage.setItem('ref', $('ref').value);
 const post = d => fetch(API, { method: 'POST', body: JSON.stringify(d) }).then(r => r.json());
 async function call(data) {
-  if (busy) return; busy = true; $('msg').textContent = 'کمی صبر کنید…';
+  if (busy) return; busy = true; if (data.action !== 'state') $('msg').textContent = 'کمی صبر کنید…';
   try { const r = await post({ ...me, ...data }); if (r.error) throw new Error(r.error); $('msg').textContent = ''; return r; }
   catch (e) { $('msg').textContent = e.message === 'Failed to fetch' ? 'اینترنت را بررسی کنید' : e.message; }
   finally { busy = false; }
 }
-async function load(data = { action: 'state' }) { version++; const r = await call(data); if (r) { s = r; localStorage.setItem('s', JSON.stringify(r)); draw(); } return r; }
+async function load(data = { action: 'state' }) { version++; const r = await call(data); if (r) { notice(s, r); s = r; fresh = true; localStorage.setItem('s', JSON.stringify(r)); draw(); } else if (data.action === 'order' && /قیمت/.test($('msg').textContent)) { const m = $('msg').textContent; await load(); $('msg').textContent = m; } return r; }
 async function poll() {
   if (!me || busy || document.hidden) return;
   const at = version;
-  try { const r = await post({ ...me, action: 'state' }); if (!r.error && at === version) { s = r; draw(); } } catch (e) {}
+  try { const r = await post({ ...me, action: 'state' }); if (!r.error && at === version) { notice(s, r); s = r; fresh = true; draw(); } } catch (e) {}
+}
+function notice(old, nw) {
+  if (!old) return; let t = '';
+  if (old.cash !== nw.cash) t = '💛 قیمت امروز تغییر کرد: ' + fa(nw.cash) + ' تومان';
+  const n = nw.ledger.length > old.ledger.length ? nw.ledger[nw.ledger.length - 1] : null;
+  if (n) t = (n.amount > 0 ? '🧾 فاکتور شما آماده شد: ' : '🥰 پرداخت ثبت شد: ') + fa(Math.abs(n.amount)) + ' تومان';
+  if (t) { $('msg').textContent = t; navigator.vibrate?.(200); }
 }
 setInterval(poll, 60000);
 function fill(sel, list, first) { sel.replaceChildren(...[first, ...list].map(t => Object.assign(document.createElement('option'), { value: t === first ? '' : t, textContent: t }))); }
@@ -75,12 +81,12 @@ function draw() {
   const n = v.c + v.d, off = n > 1 ? Math.min(n, 5) * 1000 : 0, o = s.open;
   $('info').textContent = s.name + ' · ' + new Date().toLocaleDateString('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' });
   $('avg').textContent = 'کارتن حدود ' + fa(s.avg) + ' کیلو';
-  $('cash').textContent = fa(s.cash - off); $('cred').textContent = fa(s.cash + s.diff);
+  $('cash').textContent = fa(s.cash - off); $('cred').textContent = fa(s.cash - off); $('cnote').textContent = 'تأخیر: از روز ' + fa(s.grace + 1) + ' روزی ' + fa(s.step) + '+ تا ' + fa(s.diff);
   $('cash').style.color = ['', '', '#1565c0', '#7b1fa2', '#ad1457', '#c62828'][Math.min(n, 5)];
   $('off').textContent = off && v.c ? ['', '', '🎁', '✨', '🔥', '🎉'][Math.min(n, 5)] + ' ' + fa(off) + ' تخفیف' : '';
   $('qc').textContent = fa(v.c); $('qd').textContent = fa(v.d); $('b').textContent = fa(v.b);
   document.querySelectorAll('[data-k]').forEach(x => x.disabled = !!o);
-  $('go').disabled = !!o; $('go').textContent = o ? 'چشم، تو راهیم' : '🚚 بیار! (' + fa(n) + ' کارتن)';
+  $('stale').hidden = fresh; $('go').disabled = !!o || !fresh; $('go').textContent = o ? 'چشم، تو راهیم' : '🚚 بیار! (' + fa(n) + ' کارتن)';
   $('open').hidden = !o; $('cancel').hidden = !o;
   if (o) {
     const bal = s.balance, t = o.est;
@@ -94,9 +100,14 @@ function draw() {
     $('pre').textContent = '✅ ' + last.text + '\nجمع این فاکتور: ' + fa(last.amount) + (prev > 0 ? '\nمانده قبلی: ' + fa(prev) + '\nمانده کل: ' + fa(s.balance) : '');
     $('open').hidden = false; $('cancel').hidden = true;
   }
+  let msg = '';
+  if (s.overdue) msg = '⚠️ خرید اعتباری از مرغداری نداریم؛ منتظر تسویه‌ی ' + fa(s.balance) + ' تومانی شما هستیم ❤️';
+  else if (v.d > 0 || (o && o.qd > 0)) msg = '💛 قیمت اعتباری برای پوشش نوسان و خرید نسیه‌ی ماست؛ با تسویه‌ی به‌موقع ادامه دارد 🙏';
+  else if (!o && last && last.amount < 0) msg = '🥰 از پرداخت‌تان سپاسگزاریم؛ خدا برکت دهد 🌹✨';
+  else if (s.balance > 0) msg = '⏳ مانده ' + fa(s.balance) + ' تومان' + (s.late > 0 ? ' (شامل ' + fa(s.late) + ' افزایش تأخیر)' : '') + '؛ تا تسویه‌ی یک‌هفته‌ای فرصت دارید 🌹';
+  else if (!s.ledger.length && !o) msg = '🌹 خوش آمدید! با هم نازل‌ترین قیمت‌ها را تجربه کنیم 🤝';
   $('bal').className = s.overdue ? 'bad' : '';
-  $('bal').textContent = s.overdue ? 'دیگر حتی خرید اعتباری از مرغداری‌ها وجود ندارد؛ خرید ما منتظر تسویه‌ی مانده‌ی شماست (' + fa(s.balance) + ' تومان). ممنون از حمایت همیشگی‌تان 🌹❤️'
-    : s.balance > 0 ? 'مانده: ' + fa(s.balance) + ' تومان. تسویه‌ی شما، تأمین بار فردای ماست 🙏' : '';
+  $('bal').textContent = msg;
   $('led').replaceChildren(...s.ledger.map(x => Object.assign(document.createElement('p'), { textContent: new Date(x.t).toLocaleDateString('fa-IR') + ' | ' + x.text + ' | ' + fa(x.amount) })), Object.assign(document.createElement('button'), { textContent: 'بستن' }));
 }
 $('loc').onclick = () => navigator.geolocation.getCurrentPosition(p => { pos = { lat: p.coords.latitude, lng: p.coords.longitude }; $('msg').textContent = 'موقعیت ثبت شد ✓'; }, () => $('msg').textContent = 'لوکیشن گوشی را روشن کنید');
@@ -110,7 +121,7 @@ document.querySelectorAll('[data-k]').forEach(x => x.onclick = () => {
   if ((k === 'c' || k === 'd') && (k === 'c' ? nv + v.d : v.c + nv) < 1) return;
   v[k] = nv; draw();
 });
-$('go').onclick = () => load({ action: 'order', qc: v.c, qd: v.d, broken: v.b });
+$('go').onclick = () => load({ action: 'order', qc: v.c, qd: v.d, broken: v.b, seenCash: s.cash });
 $('cancel').onclick = () => load({ action: 'cancel' });
 $('claim').onclick = async () => { const a = prompt('چند تومان واریز کردید؟', s.balance || ''); if (a && await load({ action: 'claim', amount: a })) $('msg').textContent = 'ثبت شد؛ پس از تأیید از مانده کم می‌شود'; };
 $('copy').onclick = () => navigator.clipboard.writeText(s.card).then(() => $('msg').textContent = 'شماره کارت کپی شد ✓');

@@ -41,38 +41,39 @@ function composeForm(r) {
   who_.options[1].value = 'all'; who_.remove(0);
   const area = mk(r.areas, 'همه‌ی مناطق'), trade = mk(r.trades, 'همه‌ی اصناف'), text = el('textarea', '');
   text.placeholder = 'متن پیام. متغیرها: {نام} {قیمت} {لینک} {مانده}';
-  const T = { 'دعوت به اپ': 'سلام {نام} عزیز 🌹 پخش تخم‌مرغ منفرد: با یک لمس سفارش دهید و قیمت روز را ببینید. {قیمت}. نصب: {لینک}', 'قیمت روز': 'قیمت امروز منفرد 🥚 {قیمت}. سفارش با یک لمس: {لینک}', 'تسویه': '{نام} عزیز، دیگر حتی خرید اعتباری از مرغداری‌ها وجود ندارد. خرید ما منتظر تسویه‌ی مانده‌ی شماست: {مانده} تومان. ممنون از حمایت همیشگی‌تان 🌹❤️' };
+  const T = { 'دعوت به اپ (بدون اپ)': '🌹 {نام} عزیز، منفرد: سفارش با یک لمس! امروز {قیمت} 🥚 نصب: {لینک}', 'تسویه': '{نام} عزیز، دیگر حتی خرید اعتباری از مرغداری‌ها وجود ندارد. خرید ما منتظر تسویه‌ی مانده‌ی شماست: {مانده} تومان. ممنون از حمایت همیشگی‌تان 🌹❤️' };
   const f = a => () => send({ action: a, who: who_.value, area: area.value, trade: trade.value, text: text.value });
-  return [el('div', 'پیام آماده', 'sec'), ...Object.keys(T).map(k => btn(k, () => text.value = T[k])), el('div', 'مخاطبان', 'sec'), who_, area, trade, text, btn('تعداد مخاطب', f('preview')), btn('ساخت صف پیامک', f('compose'))];
+  return [el('div', 'پیام آماده', 'sec'), ...Object.keys(T).map(k => btn(k, () => text.value = T[k])), el('div', 'پیام‌های دارای {لینک} یا {قیمت} فقط برای مشتریانِ بدون اپ ساخته می‌شود؛ بعد از نصب دیگر نمی‌روند.', 'warn'), el('div', 'مخاطبان', 'sec'), who_, area, trade, text, btn('تعداد مخاطب', f('preview')), btn('ساخت صف پیامک', f('compose'))];
 }
-async function upload(file) {
+async function upload(file, trade) {
   let list;
   if (/\.csv$/i.test(file.name)) list = (await file.text()).split(/\r?\n/).map(l => l.split(/[,\t،;]/));
   else if (typeof XLSX === 'undefined') return toast('کتابخانه‌ی اکسل بارگذاری نشد؛ فایل را به صورت CSV ذخیره و آپلود کنید');
   else { const wb = XLSX.read(await file.arrayBuffer()); list = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false }); }
-  let added = 0;
+  let added = 0, skipped = 0;
   for (let i = 0; i < list.length; i += 150) {
     toast('در حال ثبت… ' + fa(Math.min(i + 150, list.length)) + ' از ' + fa(list.length));
-    const r = await post({ action: 'bulk', rows: list.slice(i, i + 150) });
-    if (r.error) return toast(r.error); added += parseInt(r.info) || 0; draw(r);
+    const r = await post({ action: 'bulk', rows: list.slice(i, i + 150).map(x => trade ? [x[0], x[1], x[2], trade] : x) });
+    if (r.error) return toast(r.error); added += parseInt(r.info) || 0; skipped += +((r.info || '').split('|')[1] || '').replace(/\D/g, '') || 0; draw(r);
   }
-  toast(fa(added) + ' مشتری جدید ثبت شد');
+  toast(fa(added) + ' مشتری جدید ثبت شد' + (skipped ? ' | ' + fa(skipped) + ' نامعتبر یا تکراری' : ''));
 }
 const lists = {
   orders: ['سفارش‌های باز', r => r.orders.map(x => card(x.name + ' · ' + (x.qc ? fa(x.qc) + ' نقدی' : '') + (x.qc && x.qd ? ' + ' : '') + (x.qd ? fa(x.qd) + ' اعتباری' : '') + (x.broken ? ' · شکسته ' + fa(x.broken) : ''), who(x) + ' · ' + x.phone,
     btn('⚖️ ثبت وزن', () => ask('weigh', [['weight', 'وزن واقعی بار «' + x.name + '» (' + fa(x.qty) + ' کارتن) به کیلو'], ['broken', 'شکسته‌ی تحویل‌گرفته از «' + x.name + '»', '0']], { id: x.id })), ...contact(x)))],
   claims: ['تأیید پرداخت', r => r.claims.map(x => card(x.name + ' · ' + fa(x.amount) + ' تومان', x.phone, btn('✓ پول رسید', () => confirm('پول رسیده؟') && send({ action: 'claim', row: x.row }))))],
-  debts: ['بدهکاران', r => r.debts.map(x => card(x.name + ' · ' + fa(x.amount) + ' تومان', who(x) + ' · ' + x.phone, btn('ثبت پرداخت', () => ask('pay', [['amount', 'مبلغ دریافتی از ' + x.name]], { phone: x.phone })), ...contact(x)))],
+  debts: ['بدهکاران', r => r.debts.map(x => card(x.name + ' · ' + fa(x.amount) + ' تومان', who(x) + ' · ' + x.phone + (x.claim ? ' · ⏳ اعلام پرداخت منتظر: ' + fa(x.claim) : ''), btn('ثبت پرداخت', () => ask('pay', [['amount', 'مبلغ دریافتی از ' + x.name]], { phone: x.phone })), ...contact(x)))],
   sms: ['صف پیامک', r => r.sms.map(x => card(x.text, x.phone, btn('ارسال', () => { location.href = 'sms:' + x.phone + '?body=' + encodeURIComponent(x.text); setTimeout(() => confirm('ارسال شد؟') && send({ action: 'sent', row: x.row }), 1500); }), link('📞 تماس', 'tel:' + x.phone)))]
 };
 const forms = {
   compose: ['ارسال پیام', composeForm],
   customers: ['مشتریان', r => {
     const file = Object.assign(el('input', ''), { type: 'file', accept: '.xlsx,.xls,.csv' }), areas = el('textarea', ''); areas.value = r.areas.join('\n');
-    file.onchange = () => file.files[0] && upload(file.files[0]);
+    const tr = el('select', ''); [['صنف: از ستون D', ''], ...r.trades.map(t => [t, t])].forEach(([t, v]) => tr.append(new Option(t, v)));
+    file.onchange = () => file.files[0] && upload(file.files[0], tr.value);
     return [btn('➕ مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله (از فهرست)'], ['trade', 'صنف: ' + r.trades.join('، ')]])),
       btn('📞 سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qc', 'کارتن نقدی', '0'], ['qd', 'کارتن اعتباری', '0']])), btn('📱 گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])),
-      el('div', 'آپلود گروهی: ستون A موبایل، B نام، C محله، D صنف (بدون ردیف عنوان)', 'sec'), file,
+      el('div', 'آپلود گروهی: ستون A موبایل، B نام، C محله یا آدرس کامل، D صنف (بدون ردیف عنوان). اول صنف را انتخاب کنید، بعد فایل را.', 'sec'), tr, file,
       el('div', 'فهرست مناطق (هر خط یک منطقه)', 'sec'), areas, btn('ذخیره‌ی مناطق', () => send({ action: 'areas', text: areas.value }))];
   }],
   money: ['سرمایه و سود', r => {
@@ -87,16 +88,25 @@ const forms = {
 };
 function show(k) { current = k; const [t, f] = lists[k] || forms[k]; $('title').textContent = t; $('list').replaceChildren(...f(data)); $('view').hidden = false; }
 const tile = (label, big, fn) => { const b = btn(label, fn); b.prepend(el('b', big)); return b; };
+let known = null, audio;
+function beep() {
+  try { audio = audio || new AudioContext(); const o = audio.createOscillator(); o.frequency.value = 880; o.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.4); navigator.vibrate?.([200, 100, 200]); } catch (e) {}
+}
+function watch(r) {
+  const ids = new Set([...r.orders.map(x => 'o' + x.id), ...r.claims.map(x => 'c' + x.row)]);
+  if (known) { const fresh = [...ids].filter(i => !known.has(i)); if (fresh.length) { beep(); toast('🔔 ' + (fresh.some(i => i[0] === 'o') ? 'سفارش جدید' : 'اعلام پرداخت جدید')); } }
+  known = ids;
+}
 function draw(r) {
-  data = r; const m = r.money;
+  data = r; watch(r); const m = r.money;
   $('top').replaceChildren(stat('نقدینگی', m.cash), stat('انبار (کارتن)', r.stock), stat(m.profit < 0 ? 'زیان' : 'سود', Math.abs(m.profit), m.profit < 0));
   $('tiles').replaceChildren(tile('سفارش باز', fa(r.orders.length), () => show('orders')), tile('تأیید پرداخت', fa(r.claims.length), () => show('claims')), tile('بدهکاران', fa(r.debts.length), () => show('debts')),
-    tile('خرید بار', '🛒', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])), tile('مشتریان', fa(r.customers), () => show('customers')), tile('صف پیامک', fa(r.sms.length), () => show('sms')),
-    tile('ارسال پیام', '✉️', () => show('compose')), tile('قیمت روز', fa(r.price.cash), () => ask('settings', [['cash', 'قیمت نقدی', r.price.cash], ['diff', 'اختلاف اعتباری', r.price.diff], ['avg', 'میانگین وزن کارتن', r.price.avg], ['card', 'شماره کارت', r.price.card]])), tile('سرمایه و سود', '💰', () => show('money')));
+    tile('خرید بار', '🛒', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])), tile('مشتریان', fa(r.customers), () => show('customers')), tile('صف پیامک', fa(r.smsPending), () => show('sms')),
+    tile('ارسال پیام', '✉️', () => show('compose')), tile('قیمت روز', fa(r.price.cash), () => ask('settings', [['cash', 'قیمت نقدی (هر کیلو)', r.price.cash], ['diff', 'سقف افزایش تأخیر (هر کیلو)', r.price.diff], ['avg', 'میانگین وزن کارتن', r.price.avg], ['card', 'شماره کارت', r.price.card], ['step', 'افزایش روزانه (هر کیلو)', r.price.step], ['grace', 'روز مهلت نقدی', r.price.grace]])), tile('سرمایه و سود', '💰', () => show('money')));
   if (!$('view').hidden && lists[current]) show(current);
 }
 $('close').onclick = () => $('view').hidden = true;
 $('full').onclick = () => document.documentElement.requestFullscreen();
 send();
-setInterval(() => { if (!busy && !document.hidden && data) post({}).then(r => { if (!r.error && !busy) draw(r); }).catch(() => {}); }, 30000);
+setInterval(() => { if (!busy && !document.hidden && data) post({}).then(r => { if (!r.error && !busy) draw(r); }).catch(() => {}); }, 15000);
 </script></body></html>
