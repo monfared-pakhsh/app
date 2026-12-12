@@ -1,74 +1,102 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پنل پخش منفرد</title>
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پنل منفرد</title>
+<link rel="manifest" href="admin.webmanifest"><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>*{box-sizing:border-box;font-family:Tahoma,sans-serif}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#06150f;color:#fff}
-main{width:min(100% - 12px,390px);padding:12px;border-radius:34px;background:radial-gradient(circle at 85% 0,#2f7a57,#0d291d 70%)}
+main{width:min(100% - 12px,390px);padding:12px;margin:6px 0;border-radius:34px;background:radial-gradient(circle at 85% 0,#2f7a57,#0d291d 70%)}
 header{display:flex;align-items:center;gap:8px}header img{width:42px}h1{font-size:16px;margin:0;flex:1}
-button{border:0;border-radius:14px;padding:10px;background:#ffc22e;color:#231a00;font-weight:700}button:active{transform:scale(.93)}
-.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}.g div{background:#fffdf6;color:#14261d;border-radius:16px;padding:8px 2px;text-align:center;font-size:11px}.g div b{display:block;font-size:17px}
-#tiles button{height:76px;background:#ffffff1c;border:1px solid #ffffff33;color:#fff}#tiles b{display:block;font-size:22px;color:#ffd451}
-#view{position:fixed;inset:0;overflow:auto;padding:16px;background:#0d291d}.i{background:#fffdf6;color:#14261d;border-radius:14px;padding:10px;margin:8px 0;font-size:13px}
-textarea{width:100%;height:120px}#msg{text-align:center;font-size:12px;min-height:16px}[hidden]{display:none!important}</style>
-<link rel="manifest" href="admin.webmanifest"></head><body><main>
-<header><img src="icon-192.png" alt=""><h1>پنل پخش منفرد</h1><button id="full">تمام‌صفحه</button></header>
-<div class="g" id="top"></div><div class="g" id="tiles"></div><p id="msg" role="status"></p></main>
-<div id="view" hidden><button id="close">‹ بازگشت</button><h2 id="title"></h2><div id="list"></div></div>
+button,.btn,select,textarea,input{border:0;border-radius:14px;padding:10px;font-size:13px;font-weight:700;text-decoration:none}button,.btn{background:#ffc22e;color:#231a00;display:inline-block;margin:3px}button:active{transform:scale(.93)}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}.g div{background:#fffdf6;color:#14261d;border-radius:16px;padding:8px 2px;text-align:center;font-size:11px}.g div b{display:block;font-size:16px}.g .neg b{color:#c62828}
+#tiles button{height:76px;margin:0;background:#ffffff1c;border:1px solid #ffffff33;color:#fff}#tiles b{display:block;font-size:22px;color:#ffd451}
+#view{position:fixed;inset:0;overflow:auto;padding:14px;background:radial-gradient(circle at 85% 0,#2f7a57,#0d291d 60%) #0d291d}#view h2{margin:10px 0;font-size:16px;color:#ffd451}
+.i{background:#fffdf6;color:#14261d;border-radius:18px;padding:12px;margin:9px 0;font-size:13px;line-height:1.9;box-shadow:0 6px 16px #0004}.i small{color:#566159;display:block}
+.sec{background:#ffc22e;color:#231a00;font-weight:900;border-radius:12px;padding:6px 10px;margin:14px 0 4px;font-size:12px}.warn{background:#c62828;color:#fff;border-radius:14px;padding:10px;margin:8px 0}
+textarea,select,input{width:100%;margin:4px 0;background:#fffdf6;color:#14261d}textarea{height:90px}
+#toast{position:fixed;bottom:16px;right:50%;transform:translateX(50%);background:#ffc22e;color:#231a00;border-radius:14px;padding:10px 16px;font-size:13px;font-weight:700;max-width:90%}[hidden]{display:none!important}</style></head><body>
+<main><header><img src="icon-192.png" alt=""><h1>پنل پخش منفرد</h1><button id="full">تمام‌صفحه</button></header>
+<div class="g" id="top"></div><div class="g" id="tiles"></div></main>
+<div id="view" hidden><button id="close">‹ بازگشت</button><h2 id="title"></h2><div id="list"></div></div><div id="toast" hidden></div>
 <script>
-
 const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
 const fa = n => Number(n).toLocaleString('fa-IR'), $ = id => document.getElementById(id);
 const admin = prompt('رمز پنل');
-let busy = false;
+let busy = false, data, current, toastTimer;
+const post = d => fetch(API, { method: 'POST', body: JSON.stringify({ admin, ...d }) }).then(r => r.json());
+function toast(t) { $('toast').textContent = t; $('toast').hidden = !t; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 5000); }
 async function send(d = {}) {
-  if (busy) return; busy = true; $('msg').textContent = 'کمی صبر کنید…';
-  try {
-    const r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ admin, ...d }) })).json();
-    if (r.error) throw new Error(r.error);
-    draw(r); $('msg').textContent = '';
-  } catch (e) { $('msg').textContent = e.message; }
+  if (busy) return; busy = true;
+  try { const r = await post(d); if (r.error) throw new Error(r.error); draw(r); if (r.info) toast(r.info); return r; }
+  catch (e) { toast(e.message === 'Failed to fetch' ? 'اینترنت را بررسی کنید' : e.message); }
   finally { busy = false; }
 }
-function ask(action, fields, extra = {}) {
-  const d = { action, ...extra };
-  for (const [k, label] of fields) { const a = prompt(label); if (a === null) return; d[k] = a; }
-  send(d);
-}
-let data, current;
+function ask(action, fields, extra = {}) { const d = { action, ...extra }; for (const [k, label, def] of fields) { const a = prompt(label, def || ''); if (a === null) return; d[k] = a; } return send(d); }
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
-const btn = (text, fn) => Object.assign(el('button', text), { onclick: fn });
-const card = (text, ...buttons) => { const d = el('div', text, 'i'); d.append(el('br', ''), ...buttons); return d; };
-const views = {
-  orders: ['سفارش‌های باز', r => r.orders.map(x => card(x.name + ' | ' + fa(x.qty) + ' کارتن ' + x.type + ' | شکسته ' + fa(x.broken), btn('ثبت وزن', () => ask('weigh', [['weight', 'وزن بار «' + x.name + '» - ' + fa(x.qty) + ' کارتن (کیلو)'], ['broken', 'شکسته‌ی تحویل‌گرفته از «' + x.name + '»']], { id: x.id }))))],
-  claims: ['تأیید پرداخت', r => r.claims.map(x => card(x.name + ' | ' + fa(x.amount), btn('تأیید', () => confirm('پول رسیده؟') && send({ action: 'claim', row: x.row }))))],
-  debts: ['بدهکاران', r => r.debts.map(x => card(x.name + ' | ' + x.phone + ' | ' + fa(x.amount), btn('ثبت پرداخت', () => ask('pay', [['amount', 'مبلغ دریافتی']], { phone: x.phone }))))],
-  sms: ['صف پیامک', r => r.sms.map(x => card(x.phone + ' | ' + x.text, btn('ارسال', () => { location.href = 'sms:' + x.phone + '?body=' + encodeURIComponent(x.text); setTimeout(() => confirm('ارسال شد؟') && send({ action: 'sent', row: x.row }), 1500); })))],
-  customers: ['مشتریان', () => {
-    const area = el('textarea', ''); area.placeholder = 'ثبت گروهی: ستون‌های موبایل، نام، محله را از اکسل بچسبانید';
-    return [btn('مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله']])),
-      btn('سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qty', 'تعداد کارتن']], { type: confirm('اعتباری است؟') ? 'credit' : 'cash' })),
-      btn('گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])), area, btn('ثبت گروهی', () => send({ action: 'bulk', text: area.value }))];
-  }],
-  money: ['سرمایه و هزینه', () => [btn('واریز سرمایه', () => ask('money', [['amount', 'مبلغ']], { text: 'سرمایه' })), btn('ثبت هزینه', () => ask('money', [['text', 'شرح هزینه'], ['amount', 'مبلغ']], { out: true }))]]
+const btn = (t, fn) => Object.assign(el('button', t), { onclick: fn });
+const link = (t, href) => Object.assign(el('a', t, 'btn'), { href });
+const card = (text, sub, ...b) => { const d = el('div', text, 'i'); if (sub) d.append(el('small', sub)); d.append(...b); return d; };
+const who = x => [x.area, x.trade].filter(Boolean).join(' · ');
+const contact = x => [link('📞 تماس', 'tel:' + x.phone), ...(x.lat ? [link('📍 لوکیشن', 'geo:' + x.lat + ',' + x.lng + '?q=' + x.lat + ',' + x.lng)] : [])];
+const stat = (t, n, neg) => { const d = el('div', t, neg ? 'neg' : ''); d.prepend(el('b', fa(n))); return d; };
+function composeForm(r) {
+  const mk = (opts, first) => { const s = el('select', ''); [[first, ''], ...opts.map(o => Array.isArray(o) ? o : [o, o])].forEach(([t, v]) => s.append(Object.assign(new Option(t, v)))); return s; };
+  const who_ = mk([['همه', 'all'], ['فعال (۱۴ روز اخیر)', 'active'], ['غیرفعال', 'inactive'], ['دارای مانده', 'debt'], ['مانده بیش از یک هفته', 'overdue'], ['بدون اپ', 'noapp']], 'مخاطب');
+  who_.options[1].value = 'all'; who_.remove(0);
+  const area = mk(r.areas, 'همه‌ی مناطق'), trade = mk(r.trades, 'همه‌ی اصناف'), text = el('textarea', '');
+  text.placeholder = 'متن پیام. متغیرها: {نام} {قیمت} {لینک} {مانده}';
+  const T = { 'دعوت به اپ': 'سلام {نام} عزیز 🌹 پخش تخم‌مرغ منفرد: با یک لمس سفارش دهید و قیمت روز را ببینید. {قیمت}. نصب: {لینک}', 'قیمت روز': 'قیمت امروز منفرد 🥚 {قیمت}. سفارش با یک لمس: {لینک}', 'تسویه': '{نام} عزیز، دیگر حتی خرید اعتباری از مرغداری‌ها وجود ندارد. خرید ما منتظر تسویه‌ی مانده‌ی شماست: {مانده} تومان. ممنون از حمایت همیشگی‌تان 🌹❤️' };
+  const f = a => () => send({ action: a, who: who_.value, area: area.value, trade: trade.value, text: text.value });
+  return [el('div', 'پیام آماده', 'sec'), ...Object.keys(T).map(k => btn(k, () => text.value = T[k])), el('div', 'مخاطبان', 'sec'), who_, area, trade, text, btn('تعداد مخاطب', f('preview')), btn('ساخت صف پیامک', f('compose'))];
+}
+async function upload(file) {
+  let list;
+  if (/\.csv$/i.test(file.name)) list = (await file.text()).split(/\r?\n/).map(l => l.split(/[,\t،;]/));
+  else if (typeof XLSX === 'undefined') return toast('کتابخانه‌ی اکسل بارگذاری نشد؛ فایل را به صورت CSV ذخیره و آپلود کنید');
+  else { const wb = XLSX.read(await file.arrayBuffer()); list = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false }); }
+  let added = 0;
+  for (let i = 0; i < list.length; i += 150) {
+    toast('در حال ثبت… ' + fa(Math.min(i + 150, list.length)) + ' از ' + fa(list.length));
+    const r = await post({ action: 'bulk', rows: list.slice(i, i + 150) });
+    if (r.error) return toast(r.error); added += parseInt(r.info) || 0; draw(r);
+  }
+  toast(fa(added) + ' مشتری جدید ثبت شد');
+}
+const lists = {
+  orders: ['سفارش‌های باز', r => r.orders.map(x => card(x.name + ' · ' + (x.qc ? fa(x.qc) + ' نقدی' : '') + (x.qc && x.qd ? ' + ' : '') + (x.qd ? fa(x.qd) + ' اعتباری' : '') + (x.broken ? ' · شکسته ' + fa(x.broken) : ''), who(x) + ' · ' + x.phone,
+    btn('⚖️ ثبت وزن', () => ask('weigh', [['weight', 'وزن واقعی بار «' + x.name + '» (' + fa(x.qty) + ' کارتن) به کیلو'], ['broken', 'شکسته‌ی تحویل‌گرفته از «' + x.name + '»', '0']], { id: x.id })), ...contact(x)))],
+  claims: ['تأیید پرداخت', r => r.claims.map(x => card(x.name + ' · ' + fa(x.amount) + ' تومان', x.phone, btn('✓ پول رسید', () => confirm('پول رسیده؟') && send({ action: 'claim', row: x.row }))))],
+  debts: ['بدهکاران', r => r.debts.map(x => card(x.name + ' · ' + fa(x.amount) + ' تومان', who(x) + ' · ' + x.phone, btn('ثبت پرداخت', () => ask('pay', [['amount', 'مبلغ دریافتی از ' + x.name]], { phone: x.phone })), ...contact(x)))],
+  sms: ['صف پیامک', r => r.sms.map(x => card(x.text, x.phone, btn('ارسال', () => { location.href = 'sms:' + x.phone + '?body=' + encodeURIComponent(x.text); setTimeout(() => confirm('ارسال شد؟') && send({ action: 'sent', row: x.row }), 1500); }), link('📞 تماس', 'tel:' + x.phone)))]
 };
-function open_(k) { current = k; if (!data) return; $('title').textContent = views[k][0]; $('list').replaceChildren(...views[k][1](data)); $('view').hidden = false; }
-function tile(label, big, fn) { const b = btn(label, fn); b.prepend(el('b', big)); return b; }
+const forms = {
+  compose: ['ارسال پیام', composeForm],
+  customers: ['مشتریان', r => {
+    const file = Object.assign(el('input', ''), { type: 'file', accept: '.xlsx,.xls,.csv' }), areas = el('textarea', ''); areas.value = r.areas.join('\n');
+    file.onchange = () => file.files[0] && upload(file.files[0]);
+    return [btn('➕ مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله (از فهرست)'], ['trade', 'صنف: ' + r.trades.join('، ')]])),
+      btn('📞 سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qc', 'کارتن نقدی', '0'], ['qd', 'کارتن اعتباری', '0']])), btn('📱 گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])),
+      el('div', 'آپلود گروهی: ستون A موبایل، B نام، C محله، D صنف (بدون ردیف عنوان)', 'sec'), file,
+      el('div', 'فهرست مناطق (هر خط یک منطقه)', 'sec'), areas, btn('ذخیره‌ی مناطق', () => send({ action: 'areas', text: areas.value }))];
+  }],
+  money: ['سرمایه و سود', r => {
+    const m = r.money;
+    return [...(m.profit < 0 ? [el('div', '⚠️ زیان‌ده: ارزش کل کمتر از سرمایه است. برداشت بسته است.', 'warn')] : []),
+      card('سرمایه‌ی اصلی: ' + fa(m.principal), 'نقدینگی: ' + fa(m.cash) + ' | ارزش انبار: ' + fa(m.stockValue) + ' | مانده‌ی مشتریان: ' + fa(m.receivable)),
+      card('ارزش کل: ' + fa(m.total), (m.profit < 0 ? 'زیان: ' : 'سود: ') + fa(Math.abs(m.profit)) + ' | قابل برداشت: ' + fa(m.withdrawable)),
+      btn('واریز سرمایه', () => ask('money', [['amount', 'مبلغ']], { kind: 'سرمایه', text: 'سرمایه' })),
+      btn('هزینه‌ی کار (حمل، …)', () => ask('money', [['text', 'شرح هزینه'], ['amount', 'مبلغ']], { kind: 'عملیاتی' })),
+      btn('برداشت از سود (زندگی، حقوق)', () => ask('money', [['text', 'شرح (زندگی، حقوق ویزیتور، راننده…)'], ['amount', 'مبلغ']], { kind: 'برداشت' }))];
+  }]
+};
+function show(k) { current = k; const [t, f] = lists[k] || forms[k]; $('title').textContent = t; $('list').replaceChildren(...f(data)); $('view').hidden = false; }
+const tile = (label, big, fn) => { const b = btn(label, fn); b.prepend(el('b', big)); return b; };
 function draw(r) {
-  data = r;
-  $('top').replaceChildren(...[['سرمایه (تومان)', r.capital], ['انبار (کارتن)', r.stock], ['قیمت نقدی', r.price.cash]].map(([t, n]) => { const d = el('div', t); d.prepend(el('b', fa(n))); return d; }));
-  $('tiles').replaceChildren(
-    tile('سفارش باز', fa(r.orders.length), () => open_('orders')), tile('تأیید پرداخت', fa(r.claims.length), () => open_('claims')), tile('بدهکاران', fa(r.debts.length), () => open_('debts')),
-    tile('خرید بار', '+', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])),
-    tile('مشتریان', fa(r.customers), () => open_('customers')), tile('صف پیامک', fa(r.sms.length), () => open_('sms')),
-    tile('قیمت روز', '✎', () => ask('settings', [['cash', 'قیمت نقدی (خالی = بدون تغییر)'], ['diff', 'اختلاف اعتباری'], ['avg', 'میانگین وزن کارتن'], ['card', 'شماره کارت']])),
-    tile('سرمایه و هزینه', '±', () => open_('money')), tile('تازه‌سازی', '↻', () => send()));
-  if (!$('view').hidden) open_(current);
+  data = r; const m = r.money;
+  $('top').replaceChildren(stat('نقدینگی', m.cash), stat('انبار (کارتن)', r.stock), stat(m.profit < 0 ? 'زیان' : 'سود', Math.abs(m.profit), m.profit < 0));
+  $('tiles').replaceChildren(tile('سفارش باز', fa(r.orders.length), () => show('orders')), tile('تأیید پرداخت', fa(r.claims.length), () => show('claims')), tile('بدهکاران', fa(r.debts.length), () => show('debts')),
+    tile('خرید بار', '🛒', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])), tile('مشتریان', fa(r.customers), () => show('customers')), tile('صف پیامک', fa(r.sms.length), () => show('sms')),
+    tile('ارسال پیام', '✉️', () => show('compose')), tile('قیمت روز', fa(r.price.cash), () => ask('settings', [['cash', 'قیمت نقدی', r.price.cash], ['diff', 'اختلاف اعتباری', r.price.diff], ['avg', 'میانگین وزن کارتن', r.price.avg], ['card', 'شماره کارت', r.price.card]])), tile('سرمایه و سود', '💰', () => show('money')));
+  if (!$('view').hidden && lists[current]) show(current);
 }
 $('close').onclick = () => $('view').hidden = true;
 $('full').onclick = () => document.documentElement.requestFullscreen();
 send();
-setInterval(async () => {
-  if (busy || document.hidden || !data || (!$('view').hidden && current === 'customers')) return;
-  try {
-    const r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ admin }) })).json();
-    if (!r.error && !busy) draw(r);
-  } catch (e) {}
-}, 30000);
+setInterval(() => { if (!busy && !document.hidden && data) post({}).then(r => { if (!r.error && !busy) draw(r); }).catch(() => {}); }, 30000);
 </script></body></html>
