@@ -79,7 +79,7 @@ const forms = {
   money: ['سرمایه و سود', r => {
     const m = r.money;
     return [...(m.profit < 0 ? [el('div', '⚠️ زیان‌ده: ارزش کل کمتر از سرمایه است. برداشت بسته است.', 'warn')] : []),
-      card('سرمایه‌ی اصلی: ' + fa(m.principal), 'نقدینگی: ' + fa(m.cash) + ' | ارزش انبار: ' + fa(m.stockValue) + ' | مانده‌ی مشتریان: ' + fa(m.receivable)),
+      card('سرمایه‌ی اصلی: ' + fa(m.principal), 'نقدینگی: ' + fa(m.cash) + ' | انبار: ' + fa(Math.round(m.stockKg)) + ' کیلو، ارزش ' + fa(m.stockValue) + ' | مانده‌ی مشتریان: ' + fa(m.receivable)),
       card('ارزش کل: ' + fa(m.total), (m.profit < 0 ? 'زیان: ' : 'سود: ') + fa(Math.abs(m.profit)) + ' | قابل برداشت: ' + fa(m.withdrawable)),
       btn('واریز سرمایه', () => ask('money', [['amount', 'مبلغ']], { kind: 'سرمایه', text: 'سرمایه' })),
       btn('هزینه‌ی کار (حمل، …)', () => ask('money', [['text', 'شرح هزینه'], ['amount', 'مبلغ']], { kind: 'عملیاتی' })),
