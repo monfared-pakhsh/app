@@ -72,7 +72,7 @@ const forms = {
     const tr = el('select', ''); [['صنف: از ستون D', ''], ...r.trades.map(t => [t, t])].forEach(([t, v]) => tr.append(new Option(t, v)));
     file.onchange = () => file.files[0] && upload(file.files[0], tr.value);
     return [btn('➕ مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله (از فهرست)'], ['trade', 'صنف: ' + r.trades.join('، ')]])),
-      btn('📞 سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qc', 'کارتن نقدی', '0'], ['qd', 'کارتن اعتباری', '0']])), btn('📱 گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])),
+      btn('📞 سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qc', 'تعداد کارتن', '1']])), btn('📱 گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])),
       el('div', 'آپلود گروهی: ستون A موبایل، B نام، C محله یا آدرس کامل، D صنف (بدون ردیف عنوان). اول صنف را انتخاب کنید، بعد فایل را.', 'sec'), tr, file,
       el('div', 'فهرست مناطق (هر خط یک منطقه)', 'sec'), areas, btn('ذخیره‌ی مناطق', () => send({ action: 'areas', text: areas.value }))];
   }],

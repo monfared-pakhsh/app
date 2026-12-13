@@ -6,10 +6,10 @@
 main{width:min(100% - 12px,390px);padding:10px;margin:6px 0;border-radius:34px;background:radial-gradient(circle at 85% 0%,#2f7a57,#0d291d 70%);box-shadow:0 20px 50px #0008}
 header{display:flex;align-items:center;gap:9px}header img{width:42px;height:42px}h1{margin:0;font-size:16px;font-weight:900}small{font-size:11px;color:#cfe3d8}
 .pill{margin-right:auto;text-align:center;font-size:10px;font-weight:800}.pill b{display:block;background:#ffc22e;color:#231a00;border-radius:99px;padding:3px 9px}
-.brands{display:flex;justify-content:center;gap:14px;margin:8px 0;font-size:10px;text-align:center}.brands img{display:block;width:44px;height:44px;margin:auto;border-radius:12px}
+.brands{display:flex;justify-content:center;gap:14px;margin:8px 0;font-size:10px;text-align:center}.brands img{display:block;height:46px;width:46px;border-radius:12px}.brands img.w{width:69px;background:#fff;object-fit:cover}
 .r{display:flex;gap:9px;margin:8px 0}.c,.s{flex:1;text-align:center;border-radius:22px;padding:8px}.c{background:#fffdf6;color:#14261d;font-size:13px;font-weight:800}
 .s{background:#ffffff1a;border:1px solid #ffffff30;font-size:12px}.st,.s div{display:flex;justify-content:center;align-items:center;gap:9px}.st b,.s b{font-size:24px;min-width:28px}
-.big{display:block;font-size:28px;font-weight:900}.off{height:18px;font-size:11px;color:#c62828}
+.big{display:block;font-size:28px;font-weight:900}.off{min-height:18px;font-size:11px;color:#c62828;line-height:1.7}@keyframes pulse{50%{transform:scale(1.25);box-shadow:0 0 0 8px #ffc22e55}}.pulse{animation:pulse 1.2s infinite}.lnk{background:none;padding:0 4px;color:#ffd451;text-decoration:underline;font-size:11px}#terms{margin:4px 0;text-align:center;font-size:11px;line-height:1.8}#tbox{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:16px;z-index:5}#tbox div{background:#fffdf6;color:#14261d;border-radius:24px;padding:18px;max-width:380px;line-height:2;font-size:13px;white-space:pre-line}
 button,input,select{border:0;border-radius:14px;padding:10px;font-size:13px;font-weight:800}button{background:#ffc22e;color:#231a00}button:active{transform:scale(.93)}button:disabled{opacity:.5}
 .st button,.s button{width:34px;height:34px;padding:0;border-radius:50%;font-size:20px}.r>button{flex:1}#go{flex:1.5;height:52px;font-size:15px;background:linear-gradient(135deg,#ffd451,#ff9d0a)}
 input,select{width:100%;margin:5px 0;background:#fffdf6;color:#14261d}[hidden]{display:none!important}
@@ -17,19 +17,19 @@ input,select{width:100%;margin:5px 0;background:#fffdf6;color:#14261d}[hidden]{d
 #led{position:fixed;inset:0;overflow:auto;background:#fffdf6;color:#14261d;padding:20px;font-size:13px}#msg{text-align:center;font-size:12px;margin:2px}
 </style></head><body><main>
 <header><img src="icon-192.png" alt=""><div><h1>پخش تخم مرغ منفرد</h1><small id="info">ثبت‌نام</small></div><div class="pill"><b>تحویل کمتر از ۱ ساعت</b><span id="avg"></span></div></header>
-<div class="brands"><div><img src="icon-192.png" alt="">تخم‌مرغ</div><div><img src="brand-spice.png" alt="">ادویه منفرد</div><div><img src="brand-seeds.png" alt="">تخمه منفرد</div></div>
+<div class="brands"><div><img src="icon-192.png" alt="تخم‌مرغ منفرد"></div><div><img class="w" src="brand-seeds.jpg" alt="پخش تخمه منفرد"></div><div><img class="w" src="brand-spice.jpg" alt="ادویه منفرد"></div></div>
 <section id="reg" hidden>
 <input id="phone" type="tel" inputmode="numeric" placeholder="شماره موبایل"><input id="name" placeholder="فامیل / نام سوپری">
 <select id="area"></select><select id="trade"></select><input id="ref" placeholder="کد معرف (اختیاری)">
 <div class="r"><button id="loc">ثبت موقعیت مغازه</button><button id="go2">ثبت و ورود</button></div>
 <small id="hint">اگر داخل فروشگاه هستید، ثبت موقعیت را هم بزنید. اطلاعاتی که پخش قبلاً ثبت کرده، با زدن موبایل خودکار می‌آید.</small></section>
 <section id="dash" hidden>
-<div class="r"><div class="c">نقدی<span class="big" id="cash"></span>تومان / کیلو<div class="off" id="off"></div><div class="st"><button data-k="c" data-d="1">+</button><b id="qc"></b><button data-k="c" data-d="-1">−</button></div></div>
-<div class="c">اعتباری ۳ روزه<span class="big" id="cred"></span>تومان / کیلو<div class="off" id="cnote" style="color:#6b2d00"></div><div class="st"><button data-k="d" data-d="1">+</button><b id="qd"></b><button data-k="d" data-d="-1">−</button></div></div></div>
+<div class="c" style="margin:8px 0"><div>قیمت امروز (هر کیلو)</div><span class="big" id="cash" style="font-size:34px"></span>تومان<div class="off" id="off"></div><div class="st"><button data-k="c" data-d="1" id="plus">+</button><b id="qc"></b><button data-k="c" data-d="-1">−</button></div><div style="font-size:11px;font-weight:500;margin-top:4px">کارتن (حدود <span id="avg2"></span> کیلو)</div></div>
+<p id="terms"><span id="termsText"></span> <button class="lnk" id="more">توضیح بیشتر</button></p>
 <div class="r"><div class="s">شکستهٔ قبلی<div><button data-k="b" data-d="1">+</button><b id="b"></b><button data-k="b" data-d="-1">−</button></div></div><button id="go"></button></div>
 <div id="open" hidden><span id="pre"></span><br><button id="cancel">لغو سفارش</button></div>
 <p id="stale" style="text-align:center;font-size:12px;margin:4px;color:#ffd451">⏳ قیمت‌ها در حال به‌روزرسانی…</p><p id="bal"></p><div class="r"><button id="copy">کپی کارت</button><button id="claim">پرداخت کردم</button><button id="hist">گردش حساب</button></div>
-<div id="led" hidden></div></section><p id="msg" role="status"></p></main>
+<div id="led" hidden></div><div id="tbox" hidden><div><span id="tfull"></span><br><button id="tclose">متوجه شدم 🙏</button></div></div></section><p id="msg" role="status"></p></main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
 const $ = id => document.getElementById(id), fa = n => Number(n).toLocaleString('fa-IR');
@@ -81,10 +81,12 @@ function draw() {
   const n = v.c + v.d, off = n > 1 ? Math.min(n, 5) * 1000 : 0, o = s.open;
   $('info').textContent = s.name + ' · ' + new Date().toLocaleDateString('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' });
   $('avg').textContent = 'کارتن حدود ' + fa(s.avg) + ' کیلو';
-  $('cash').textContent = fa(s.cash - off); $('cred').textContent = fa(s.cash - off); $('cnote').textContent = 'تأخیر: از روز ' + fa(s.grace + 1) + ' روزی ' + fa(s.step) + '+ تا ' + fa(s.diff);
+  $('cash').textContent = fa(s.cash - off);
   $('cash').style.color = ['', '', '#1565c0', '#7b1fa2', '#ad1457', '#c62828'][Math.min(n, 5)];
-  $('off').textContent = off && v.c ? ['', '', '🎁', '✨', '🔥', '🎉'][Math.min(n, 5)] + ' ' + fa(off) + ' تخفیف' : '';
-  $('qc').textContent = fa(v.c); $('qd').textContent = fa(v.d); $('b').textContent = fa(v.b);
+  $('off').textContent = o ? '' : n >= 5 ? '🎉 بیشترین تخفیف فعال شد! هر کیلو ' + fa(off) + ' ارزان‌تر' : (off ? ['', '', '🎁', '✨', '🔥'][n] + ' ' + fa(off) + ' تخفیف فعال شد · ' : '') + '➕ یکی دیگر بزن، ' + fa(Math.min(n + 1, 5) * 1000) + ' تخفیف بگیر!';
+  $('plus').classList.toggle('pulse', n === 1 && !o); $('avg2').textContent = fa(s.avg);
+  $('termsText').textContent = '💛 مهلت تسویه ' + fa(s.grace) + ' روز؛ از روز ' + fa(s.grace + 1) + ' روزی ' + fa(s.step) + ' تومان به هر کیلو اضافه می‌شود';
+  $('qc').textContent = fa(v.c); $('b').textContent = fa(v.b);
   document.querySelectorAll('[data-k]').forEach(x => x.disabled = !!o);
   $('stale').hidden = fresh; $('go').disabled = !!o || !fresh; $('go').textContent = o ? 'چشم، تو راهیم' : '🚚 بیار! (' + fa(n) + ' کارتن)';
   $('open').hidden = !o; $('cancel').hidden = !o;
@@ -102,7 +104,6 @@ function draw() {
   }
   let msg = '';
   if (s.overdue) msg = '⚠️ خرید اعتباری از مرغداری نداریم؛ منتظر تسویه‌ی ' + fa(s.balance) + ' تومانی شما هستیم ❤️';
-  else if (v.d > 0 || (o && o.qd > 0)) msg = '💛 قیمت اعتباری برای پوشش نوسان و خرید نسیه‌ی ماست؛ با تسویه‌ی به‌موقع ادامه دارد 🙏';
   else if (!o && last && last.amount < 0) msg = '🥰 از پرداخت‌تان سپاسگزاریم؛ خدا برکت دهد 🌹✨';
   else if (s.balance > 0) msg = '⏳ مانده ' + fa(s.balance) + ' تومان' + (s.late > 0 ? ' (شامل ' + fa(s.late) + ' افزایش تأخیر)' : '') + '؛ تا تسویه‌ی یک‌هفته‌ای فرصت دارید 🌹';
   else if (!s.ledger.length && !o) msg = '🌹 خوش آمدید! با هم نازل‌ترین قیمت‌ها را تجربه کنیم 🤝';
@@ -125,6 +126,11 @@ $('go').onclick = () => load({ action: 'order', qc: v.c, qd: v.d, broken: v.b, s
 $('cancel').onclick = () => load({ action: 'cancel' });
 $('claim').onclick = async () => { const a = prompt('چند تومان واریز کردید؟', s.balance || ''); if (a && await load({ action: 'claim', amount: a })) $('msg').textContent = 'ثبت شد؛ پس از تأیید از مانده کم می‌شود'; };
 $('copy').onclick = () => navigator.clipboard.writeText(s.card).then(() => $('msg').textContent = 'شماره کارت کپی شد ✓');
+$('more').onclick = () => {
+  $('tfull').textContent = '🌹 مشتری عزیز، خرید ما نقدی است و مهلت شما تا ' + fa(s.grace) + ' روز بعد از تحویل است ✅\nاگر تا خرید بعدی پول به ما نرسد، برای جایگزینی جنس شما ناچار به خرید نسیه می‌شویم و مرغدار روزی ' + fa(s.step) + ' تومان بیشتر می‌گیرد 😔\nپس از روز ' + fa(s.grace) + '، هر روز ' + fa(s.step) + ' تومان به هر کیلو اضافه می‌شود (روز سوم ' + fa(s.step * 3) + '، تا سقف ' + fa(s.diff) + ') تا نوسان بازار پوشش داده شود 📈\nبا تسویه‌ی سریع، ما را به سمت خرید نسیه نبرید تا بتوانیم کف قیمت و تخفیف‌های ویژه بدهیم 🎁❤️\nسپاس از حمایت‌تان 🙏';
+  $('tbox').hidden = false;
+};
+$('tclose').onclick = () => $('tbox').hidden = true;
 $('hist').onclick = () => $('led').hidden = !$('led').hidden;
 $('led').onclick = e => { if (e.target.tagName === 'BUTTON') $('led').hidden = true; };
 if (!matchMedia('(display-mode: standalone)').matches) document.addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
