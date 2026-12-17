@@ -13,7 +13,7 @@ header{display:flex;align-items:center;gap:9px}header img{width:42px;height:42px
 button,input,select{border:0;border-radius:14px;padding:10px;font-size:13px;font-weight:800}button{background:#ffc22e;color:#231a00}button:active{transform:scale(.93)}button:disabled{opacity:.5}
 .st button,.s button{width:34px;height:34px;padding:0;border-radius:50%;font-size:20px}.r>button{flex:1}#go{flex:1.5;height:52px;font-size:15px;background:linear-gradient(135deg,#ffd451,#ff9d0a)}
 input,select{width:100%;margin:5px 0;background:#fffdf6;color:#14261d}[hidden]{display:none!important}
-#open,#bal{background:#fff0d1;color:#6b2d00;border-radius:14px;padding:8px 10px;margin:6px 0;font-size:12px;white-space:pre-line;line-height:1.8}#bal:empty{display:none}#bal.bad{background:#c62828;color:#fff}
+#open,#bal{background:#fff0d1;color:#6b2d00;border-radius:14px;padding:8px 10px;margin:6px 0;font-size:12px;white-space:pre-line;line-height:1.8}#bal:empty,#balline:empty{display:none}#balline{background:#fff;color:#14261d;border-radius:14px;padding:8px 10px;margin:6px 0;font-size:13px;font-weight:900;text-align:center}#bal.bad{background:#c62828;color:#fff}
 #led{position:fixed;inset:0;overflow:auto;background:#fffdf6;color:#14261d;padding:20px;font-size:13px}#msg{text-align:center;font-size:12px;margin:2px}
 </style></head><body><main>
 <header><div><h1>پخش تخم مرغ منفرد</h1><small id="info">ثبت‌نام</small></div><div class="pill"><b>تحویل کمتر از ۱ ساعت</b><span id="avg"></span></div></header>
@@ -22,13 +22,14 @@ input,select{width:100%;margin:5px 0;background:#fffdf6;color:#14261d}[hidden]{d
 <input id="phone" type="tel" inputmode="numeric" placeholder="شماره موبایل"><input id="name" placeholder="فامیل / نام سوپری">
 <select id="area"></select><select id="trade"></select><input id="ref" placeholder="کد معرف (اختیاری)">
 <div class="r"><button id="loc">ثبت موقعیت مغازه</button><button id="go2">ثبت و ورود</button></div>
+<button id="recover" hidden style="width:100%;margin:6px 0">🔐 درخواست ورود از این گوشی</button>
 <small id="hint">اگر داخل فروشگاه هستید، ثبت موقعیت را هم بزنید. اطلاعاتی که پخش قبلاً ثبت کرده، با زدن موبایل خودکار می‌آید.</small></section>
 <section id="dash" hidden>
 <div class="c" style="margin:8px 0"><div>قیمت امروز (هر کیلو)</div><span class="big" id="cash" style="font-size:34px"></span>تومان<div class="off" id="off"></div><div class="st"><button data-k="c" data-d="1" id="plus">+</button><b id="qc"></b><button data-k="c" data-d="-1">−</button></div><div style="font-size:11px;font-weight:500;margin-top:4px">کارتن (حدود <span id="avg2"></span> کیلو)</div></div>
 <p id="terms"><span id="termsText"></span> <button class="lnk" id="more">توضیح بیشتر</button></p>
-<div class="r"><div class="s">شکستهٔ قبلی<div><button data-k="b" data-d="1">+</button><b id="b"></b><button data-k="b" data-d="-1">−</button></div></div><button id="go"></button></div>
+<div class="r"><button id="go"></button></div>
 <div id="open" hidden><span id="pre"></span><br><button id="cancel">لغو سفارش</button></div>
-<p id="stale" style="text-align:center;font-size:12px;margin:4px;color:#ffd451">⏳ قیمت‌ها در حال به‌روزرسانی…</p><p id="bal"></p><div class="r"><button id="copy">کپی کارت</button><button id="claim">پرداخت کردم</button><button id="hist">گردش حساب</button></div>
+<p id="stale" style="text-align:center;font-size:12px;margin:4px;color:#ffd451">⏳ قیمت‌ها در حال به‌روزرسانی…</p><p id="balline"></p><p id="bal"></p><div class="r"><button id="copy">کپی کارت</button><button id="claim">پرداخت کردم</button><button id="hist">گردش حساب</button></div>
 <div id="led" hidden></div><div id="tbox" hidden><div><span id="tfull"></span><br><button id="tclose">متوجه شدم 🙏</button></div></div></section><p id="msg" role="status"></p></main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
@@ -64,11 +65,11 @@ post({ action: 'meta' }).then(m => { fill($('area'), m.areas || [], 'محله / 
 let looked = '';
 $('phone').oninput = async () => {
   const p = digits($('phone').value).replace(/\D/g, '');
-  ['name', 'area', 'trade'].forEach(k => $(k).disabled = false); $('go2').disabled = false; $('loc').hidden = false;
+  ['name', 'area', 'trade'].forEach(k => $(k).disabled = false); $('go2').disabled = false; $('loc').hidden = false; $('recover').hidden = true;
   if (p.length !== 11 || p === looked) return; looked = p;
   try {
     const r = await post({ action: 'lookup', phone: p });
-    if (r.claimed) { $('go2').disabled = true; $('hint').textContent = 'این شماره قبلاً روی گوشی دیگری ثبت شده؛ با پخش تماس بگیرید.'; }
+    if (r.claimed) { $('go2').disabled = true; $('recover').hidden = false; $('hint').textContent = 'این شماره قبلاً ثبت شده. اگر خودتان هستید، «درخواست ورود از این گوشی» را بزنید.'; }
     else if (r.found) {
       $('name').value = r.name; for (const k of ['area', 'trade']) { if (r[k] && ![...$(k).options].some(o => o.value === r[k])) $(k).append(new Option(r[k], r[k])); $(k).value = r[k] || ''; }
       ['name', 'area', 'trade'].forEach(k => $(k).disabled = true); $('loc').hidden = r.hasLoc;
@@ -78,15 +79,15 @@ $('phone').oninput = async () => {
 };
 function draw() {
   $('reg').hidden = !!me; $('dash').hidden = !me || !s; if (!me || !s) return;
-  const n = v.c + v.d, off = n > 1 ? Math.min(n, 5) * 1000 : 0, o = s.open;
+  const n = v.c, off = 0, o = s.open;
   $('info').textContent = s.name + ' · ' + new Date().toLocaleDateString('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' });
   $('avg').textContent = 'کارتن حدود ' + fa(s.avg) + ' کیلو';
   $('cash').textContent = fa(s.cash - off);
-  $('cash').style.color = ['', '', '#1565c0', '#7b1fa2', '#ad1457', '#c62828'][Math.min(n, 5)];
-  $('off').textContent = o ? '' : n >= 5 ? '🎉 بیشترین تخفیف فعال شد! هر کیلو ' + fa(off) + ' ارزان‌تر' : (off ? ['', '', '🎁', '✨', '🔥'][n] + ' ' + fa(off) + ' تخفیف فعال شد · ' : '') + '➕ یکی دیگر بزن، ' + fa(Math.min(n + 1, 5) * 1000) + ' تخفیف بگیر!';
-  $('plus').classList.toggle('pulse', n < 5 && !o); $('avg2').textContent = fa(s.avg);
-  $('termsText').textContent = '💛 مهلت تسویه ' + fa(s.grace) + ' روز؛ از روز ' + fa(s.grace + 1) + ' روزی ' + fa(s.step) + ' تومان به هر کیلو اضافه می‌شود';
-  $('qc').textContent = fa(v.c); $('b').textContent = fa(v.b);
+  $('cash').style.color = '#14261d';
+  $('off').textContent = '';
+  $('avg2').textContent = fa(s.avg);
+  $('termsText').textContent = '💛 تا ۱ کارتن مهلت ۲ روز؛ بیشتر از آن نصف هنگام تحویل و نصف تا ۲ روز';
+  $('qc').textContent = fa(v.c);
   document.querySelectorAll('[data-k]').forEach(x => x.disabled = !!o);
   $('stale').hidden = fresh; $('go').disabled = !!o || !fresh; $('go').textContent = o ? 'چشم، تو راهیم' : '🚚 بیار! (' + fa(n) + ' کارتن)';
   $('open').hidden = !o; $('cancel').hidden = !o;
@@ -103,10 +104,11 @@ function draw() {
     $('open').hidden = false; $('cancel').hidden = true;
   }
   let msg = '';
-  if (s.overdue) msg = '⚠️ خرید اعتباری از مرغداری نداریم؛ منتظر تسویه‌ی ' + fa(s.balance) + ' تومانی شما هستیم ❤️';
+  if (s.overdue) msg = s.critical ? '🚨 به‌علت عدم تسویه، چک ما نزد مرغدار برگشت می‌خورد و تأمین کالا حتی نسیه ممکن نیست؛ این چرخه‌ی کسب‌وکار ما و شما را متوقف می‌کند. لطفاً فوراً تسویه کنید؛ تأمین ما روزانه است 🙏' : '⚠️ خرید ما روزانه است و امکان جایگزینی جنس شما را نداریم؛ خرید مجدد نیازمند تسویه‌ی ' + fa(s.balance) + ' تومان است 🙏';
   else if (!o && last && last.amount < 0) msg = '🥰 از پرداخت‌تان سپاسگزاریم؛ خدا برکت دهد 🌹✨';
-  else if (s.balance > 0) msg = '⏳ مانده ' + fa(s.balance) + ' تومان' + (s.late > 0 ? ' (شامل ' + fa(s.late) + ' افزایش تأخیر)' : '') + '؛ تا تسویه‌ی یک‌هفته‌ای فرصت دارید 🌹';
+  else if (s.balance > 0) msg = '⏳ تا ' + fa(s.grace) + ' روز بعد از تحویل مهلت تسویه دارید 🌹';
   else if (!s.ledger.length && !o) msg = '🌹 خوش آمدید! با هم نازل‌ترین قیمت‌ها را تجربه کنیم 🤝';
+  $('balline').textContent = s.balance > 0 ? 'مانده‌ی حساب شما: ' + fa(s.balance) + ' تومان' : '';
   $('bal').className = s.overdue ? 'bad' : '';
   $('bal').textContent = msg;
   $('led').replaceChildren(...s.ledger.map(x => Object.assign(document.createElement('p'), { textContent: new Date(x.t).toLocaleDateString('fa-IR') + ' | ' + x.text + ' | ' + fa(x.amount) })), Object.assign(document.createElement('button'), { textContent: 'بستن' }));
@@ -122,12 +124,28 @@ document.querySelectorAll('[data-k]').forEach(x => x.onclick = () => {
   if ((k === 'c' || k === 'd') && (k === 'c' ? nv + v.d : v.c + nv) < 1) return;
   v[k] = nv; draw();
 });
-$('go').onclick = () => load({ action: 'order', qc: v.c, qd: v.d, broken: v.b, seenCash: s.cash });
+$('go').onclick = () => load({ action: 'order', qc: v.c, qd: v.d, seenCash: s.cash });
 $('cancel').onclick = () => load({ action: 'cancel' });
-$('claim').onclick = async () => { const a = prompt('چند تومان واریز کردید؟', s.balance || ''); if (a && await load({ action: 'claim', amount: a })) $('msg').textContent = 'ثبت شد؛ پس از تأیید از مانده کم می‌شود'; };
+$('claim').onclick = async () => { const a = await numDialog('مبلغ واریزی (تومان)', s.balance || ''); if (a && await load({ action: 'claim', amount: a })) $('msg').textContent = 'ثبت شد؛ پس از تأیید از مانده کم می‌شود'; };
 $('copy').onclick = () => navigator.clipboard.writeText(s.card).then(() => $('msg').textContent = 'شماره کارت کپی شد ✓');
+$('recover').onclick = async () => {
+  const p = digits($('phone').value).replace(/\D/g, '');
+  try { const r = await post({ action: 'recover', phone: p }); if (r.error) throw new Error(r.error);
+    $('recover').hidden = true; $('hint').textContent = '✅ درخواست ارسال شد؛ پس از تأیید پخش خودکار وارد می‌شوید.';
+    const t = setInterval(async () => { const x = await post({ action: 'lookup', phone: p }); if (x.found) { clearInterval(t); looked = ''; $('phone').oninput(); setTimeout(() => $('go2').click(), 1500); } }, 8000);
+  } catch (e) { $('hint').textContent = e.message; }
+};
+function numDialog(title, def) {
+  return new Promise(res => {
+    const box = document.createElement('div'); box.id = 'tbox'; const c = document.createElement('div'), i = document.createElement('input'), ok = document.createElement('button'), no = document.createElement('button');
+    const fmt = v => { const d = digits(v).replace(/\D/g, ''); return d ? String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''; };
+    i.inputMode = 'numeric'; i.value = fmt(def); i.oninput = () => i.value = fmt(i.value);
+    c.append(Object.assign(document.createElement('b'), { textContent: title }), i, ok, no); box.append(c); document.body.append(box);
+    ok.textContent = 'ثبت'; no.textContent = 'انصراف'; ok.onclick = () => { box.remove(); res(i.value.replace(/,/g, '')); }; no.onclick = () => { box.remove(); res(null); }; i.focus();
+  });
+}
 $('more').onclick = () => {
-  $('tfull').textContent = '🌹 مشتری عزیز، خرید ما نقدی است و مهلت شما تا ' + fa(s.grace) + ' روز بعد از تحویل است ✅\nاگر تا خرید بعدی پول به ما نرسد، برای جایگزینی جنس شما ناچار به خرید نسیه می‌شویم و مرغدار روزی ' + fa(s.step) + ' تومان بیشتر می‌گیرد 😔\nپس از روز ' + fa(s.grace) + '، هر روز ' + fa(s.step) + ' تومان به هر کیلو اضافه می‌شود (روز سوم ' + fa(s.step * 3) + '، تا سقف ' + fa(s.diff) + ') تا نوسان بازار پوشش داده شود 📈\nبا تسویه‌ی سریع، ما را به سمت خرید نسیه نبرید تا بتوانیم کف قیمت و تخفیف‌های ویژه بدهیم 🎁❤️\nسپاس از حمایت‌تان 🙏';
+  $('tfull').textContent = '🌹 مشتری عزیز، قیمت ما رقابتی است اما نسیه‌ی طولانی برایمان ممکن نیست 🙏\n✅ سفارش تا ۱ کارتن: مهلت تسویه ' + fa(s.grace) + ' روز.\n✅ بیش از ۱ کارتن: نصف مبلغ هنگام تحویل و نصف دیگر تا ' + fa(s.grace) + ' روز.\nمرغدار دیگر به ما نسیه نمی‌دهد و ما هر روز باید نقد خرید کنیم؛ اگر سرمایه‌ی ما برنگردد، تأمین بار همه‌ی همکاران متوقف می‌شود 😔\nبرای بار بعدی، مانده‌ی قبلی باید تسویه شده باشد؛ چه سفارش جدید بدهید چه ندهید ❤️\nاز روز ' + fa(s.grace + 1) + '، ' + fa(s.step) + ' تومان به هر کیلو اضافه می‌شود و هر روز ' + fa(s.step) + ' تومان بیشتر تا سقف ' + fa(s.diff) + ' تومان در روز ' + fa(s.grace + s.diff / s.step) + '، تا نوسان بازار پوشش داده شود 📈\nسپاس از همراهی‌تان 🌹';
   $('tbox').hidden = false;
 };
 $('tclose').onclick = () => $('tbox').hidden = true;

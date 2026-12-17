@@ -10,6 +10,7 @@ button,.btn,select,textarea,input{border:0;border-radius:14px;padding:10px;font-
 .i{background:#fffdf6;color:#14261d;border-radius:18px;padding:12px;margin:9px 0;font-size:13px;line-height:1.9;box-shadow:0 6px 16px #0004}.i small{color:#566159;display:block}
 .sec{background:#ffc22e;color:#231a00;font-weight:900;border-radius:12px;padding:6px 10px;margin:14px 0 4px;font-size:12px}.warn{background:#c62828;color:#fff;border-radius:14px;padding:10px;margin:8px 0}
 textarea,select,input{width:100%;margin:4px 0;background:#fffdf6;color:#14261d}textarea{height:90px}
+#dlg{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:14px;z-index:9}#dlg>div{background:#fffdf6;color:#14261d;border-radius:24px;padding:16px;width:min(100%,360px);max-height:90vh;overflow:auto}#dlg input{border:1px solid #b9b19c;background:#fff;color:#14261d}#dlg label{display:block;font-size:12px;margin:8px 0 2px}#dlg h3{margin:0 0 4px;font-size:15px}.wr{display:flex;align-items:center;gap:6px;margin:4px 0}.wr span{font-weight:900;font-size:16px;min-width:56px;text-align:left}.tot{background:#163d2e;color:#ffd451;border-radius:14px;padding:8px;text-align:center;font-weight:900;margin:8px 0}
 #toast{position:fixed;bottom:16px;right:50%;transform:translateX(50%);background:#ffc22e;color:#231a00;border-radius:14px;padding:10px 16px;font-size:13px;font-weight:700;max-width:90%}[hidden]{display:none!important}</style></head><body>
 <main><header><img src="icon-192.png" alt=""><h1>پنل پخش منفرد</h1><button id="full">تمام‌صفحه</button></header>
 <div class="g" id="top"></div><div class="g" id="tiles"></div></main>
@@ -27,14 +28,50 @@ async function send(d = {}) {
   catch (e) { toast(e.message === 'Failed to fetch' ? 'اینترنت را بررسی کنید' : e.message); }
   finally { busy = false; }
 }
-function ask(action, fields, extra = {}) { const d = { action, ...extra }; for (const [k, label, def] of fields) { const a = prompt(label, def || ''); if (a === null) return; d[k] = a; } return send(d); }
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
+const L = v => String(v).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+function clean(v, type) {
+  v = L(v);
+  if (type === 'int') { const d = v.replace(/\D/g, ''); return d ? String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''; }
+  if (type === 'dec') { const t = v.replace(/[٫\/،,]/g, '.').replace(/[^\d.]/g, ''), i = t.indexOf('.'); return i < 0 ? t : t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, ''); }
+  if (type === 'digits') return v.replace(/\D/g, '');
+  return v;
+}
+const typeOf = k => /^(amount|cartons|price|cash|diff|step|grace|qc|qd|qty|broken)$/.test(k) ? 'int' : /^(avg|wbase|weight)$/.test(k) ? 'dec' : /^(phone|card)$/.test(k) ? 'digits' : 'text';
+function dialog(title, build, collect) {
+  return new Promise(res => {
+    const box = el('div', '', ''); box.id = 'dlg'; const c = el('div', ''); c.append(el('h3', title));
+    const body = build(); c.append(...body.nodes);
+    c.append(btn('ثبت', () => { box.remove(); res(body.get()); }), btn('انصراف', () => { box.remove(); res(null); })); box.append(c); document.body.append(box);
+  });
+}
+function ask(action, fields, extra = {}, title = 'اطلاعات را وارد کنید', pre = []) {
+  return dialog(title, () => {
+    const ins = fields.map(([k, label, def]) => { const t = typeOf(k), i = Object.assign(el('input', ''), { value: clean(def === undefined ? '' : def, t), inputMode: t === 'text' ? 'text' : t === 'dec' ? 'decimal' : 'numeric' }); i.oninput = () => i.value = clean(i.value, t); return [k, label, i, t]; });
+    return { nodes: [...pre, ...ins.flatMap(([k, label, i]) => { const l = el('label', label); l.append(i); return [l]; })], get: () => { const d = { action, ...extra }; ins.forEach(([k, , i, t]) => d[k] = t === 'int' ? i.value.replace(/,/g, '') : i.value); return d; } };
+  }).then(d => d && send(d));
+}
+function weighDialog(x) {
+  const base = String(data.price.wbase || 12);
+  return dialog('وزن بار «' + x.name + '» (' + fa(x.qty) + ' کارتن)', () => {
+    const rowsBox = el('div', ''), tot = el('div', '', 'tot'), broken = Object.assign(el('input', ''), { inputMode: 'numeric', value: '' });
+    const inputs = []; broken.oninput = () => broken.value = clean(broken.value, 'digits');
+    const sum = () => { const t = inputs.reduce((s, i) => s + parseFloat(base + '.' + (i.value || '0')), 0); tot.textContent = 'جمع: ' + (Math.round(t * 1000) / 1000).toLocaleString('fa-IR') + ' کیلو | ' + fa(inputs.length) + ' کارتن'; return Math.round(t * 1000) / 1000; };
+    const add = () => { const w = el('div', '', 'wr'), i = Object.assign(el('input', ''), { inputMode: 'numeric', placeholder: 'اعشار' }); i.oninput = () => { i.value = clean(i.value, 'digits').slice(0, 3); sum(); }; w.append(el('span', base + '.'), i); rowsBox.append(w); inputs.push(i); sum(); };
+    for (let k = 0; k < x.qty; k++) add();
+    const more = btn('+ کارتن', add), less = btn('− حذف آخرین', () => { if (inputs.length > 1) { inputs.pop(); rowsBox.lastChild.remove(); sum(); } });
+    const l = el('label', 'تعداد تخم‌مرغ شکستهٔ تحویل‌گرفته'); l.append(broken);
+    return { nodes: [rowsBox, more, less, tot, l], get: () => ({ action: 'weigh', id: x.id, weight: sum(), broken: broken.value || '0' }) };
+  }).then(d => d && send(d));
+}
 const btn = (t, fn) => Object.assign(el('button', t), { onclick: fn });
 const link = (t, href) => Object.assign(el('a', t, 'btn'), { href });
 const card = (text, sub, ...b) => { const d = el('div', text, 'i'); if (sub) d.append(el('small', sub)); d.append(...b); return d; };
 const who = x => [x.area, x.trade].filter(Boolean).join(' · ');
 const contact = x => [link('📞 تماس', 'tel:' + x.phone), ...(x.lat ? [link('📍 لوکیشن', 'geo:' + x.lat + ',' + x.lng + '?q=' + x.lat + ',' + x.lng)] : [])];
 const stat = (t, n, neg) => { const d = el('div', t, neg ? 'neg' : ''); d.prepend(el('b', fa(n))); return d; };
+const periodCard = (b, title) => card(title + ': ' + b.date + ' | ' + fa(b.cartons) + ' کارتن، ' + fa(b.kg) + ' کیلو، قیمت ' + fa(b.price) + ' | ' + (b.profit < 0 ? 'زیان ' : 'سود ') + fa(Math.abs(b.profit)) + ' تومان' + (b.open ? ' (در جریان)' : ''),
+  'فروش ' + fa(b.revenue) + ' − بهای کالای فروخته‌شده ' + fa(b.cogs) + ' − کسری وزن ' + fa(b.shrinkKg) + ' کیلو (' + fa(b.shrink) + ') | شکسته‌های برگشتی (ضرر داخل فروش): ' + fa(b.cut) + ' | فروخته‌شده ' + fa(b.soldKg) + ' کیلو');
 function composeForm(r) {
   const mk = (opts, first) => { const s = el('select', ''); [[first, ''], ...opts.map(o => Array.isArray(o) ? o : [o, o])].forEach(([t, v]) => s.append(Object.assign(new Option(t, v)))); return s; };
   const who_ = mk([['همه', 'all'], ['فعال (۱۴ روز اخیر)', 'active'], ['غیرفعال', 'inactive'], ['دارای مانده', 'debt'], ['مانده بیش از یک هفته', 'overdue'], ['بدون اپ', 'noapp']], 'مخاطب');
@@ -59,19 +96,24 @@ async function upload(file, trade) {
   toast(fa(added) + ' مشتری جدید ثبت شد' + (skipped ? ' | ' + fa(skipped) + ' نامعتبر یا تکراری' : ''));
 }
 const lists = {
-  orders: ['سفارش‌های باز', r => r.orders.map(x => card(x.name + ' · ' + (x.qc ? fa(x.qc) + ' نقدی' : '') + (x.qc && x.qd ? ' + ' : '') + (x.qd ? fa(x.qd) + ' اعتباری' : '') + (x.broken ? ' · شکسته ' + fa(x.broken) : ''), who(x) + ' · ' + x.phone,
-    btn('⚖️ ثبت وزن', () => ask('weigh', [['weight', 'وزن واقعی بار «' + x.name + '» (' + fa(x.qty) + ' کارتن) به کیلو'], ['broken', 'شکسته‌ی تحویل‌گرفته از «' + x.name + '»', '0']], { id: x.id })), ...contact(x)))],
+  orders: ['سفارش‌های باز', r => r.orders.map(x => card(x.name + ' · ' + (x.qc ? fa(x.qc) + ' نقدی' : '') + (x.qc && x.qd ? ' + ' : '') + (x.qd ? fa(x.qd) + ' اعتباری' : '') + (x.broken ? ' · شکسته ' + fa(x.broken) : ''), who(x) + ' · ' + x.phone + (x.bal > 0 && x.due > data.price.grace ? ' · ⛔ مانده سررسیدگذشته ' + fa(x.bal) : x.bal > 0 ? ' · مانده ' + fa(x.bal) : ''),
+    btn('⚖️ ثبت وزن', () => weighDialog(x)), ...contact(x)))],
   claims: ['تأیید پرداخت', r => r.claims.map(x => card(x.name + ' · ' + fa(x.amount) + ' تومان', x.phone, btn('✓ پول رسید', () => confirm('پول رسیده؟') && send({ action: 'claim', row: x.row }))))],
-  debts: ['بدهکاران', r => r.debts.map(x => card(x.name + ' · ' + fa(x.amount) + ' تومان', who(x) + ' · ' + x.phone + (x.claim ? ' · ⏳ اعلام پرداخت منتظر: ' + fa(x.claim) : ''), btn('ثبت پرداخت', () => ask('pay', [['amount', 'مبلغ دریافتی از ' + x.name]], { phone: x.phone })), ...contact(x)))],
+  debts: ['بدهکاران', r => r.debts.map(x => card(x.name + ' · مانده ' + fa(x.amount) + ' تومان', who(x) + ' · ' + x.phone, ...(x.claim ? [el('div', '⏳ اعلام کرده پرداخت کرده: ' + fa(x.claim) + ' تومان', 'warn'), btn('✓ تأیید پرداخت ' + fa(x.claim), () => confirm('پول به حساب رسیده؟') && send({ action: 'claim', row: x.claimRow }))] : []), btn('ثبت پرداخت دستی', () => ask('pay', [['amount', 'مبلغ دریافتی از ' + x.name + ' (تومان)']], { phone: x.phone })), ...contact(x)))],
   sms: ['صف پیامک', r => r.sms.map(x => card(x.text, x.phone, btn('ارسال', () => { location.href = 'sms:' + x.phone + '?body=' + encodeURIComponent(x.text); setTimeout(() => confirm('ارسال شد؟') && send({ action: 'sent', row: x.row }), 1500); }), link('📞 تماس', 'tel:' + x.phone)))]
 };
 const forms = {
+  stock: ['انبار و خرید', r => { const m = r.money; return [card(fa(r.stock) + ' کارتن در انبار | ' + fa(Math.round(m.kgLeft * 100) / 100) + ' کیلو باقی‌مانده', 'ارزش انبار: ' + fa(m.stockValue) + ' تومان'),
+    ...(m.shrinkKg ? [el('div', (m.shrinkKg > 0 ? '⚠️ کسری وزن ثبت‌شده تا امروز: ' : 'وزن اضافه ثبت‌شده: ') + fa(Math.abs(Math.round(m.shrinkKg * 100) / 100)) + ' کیلو = ' + (m.shrink > 0 ? 'ضرر ' : 'سود ') + fa(Math.abs(m.shrink)) + ' تومان (در حساب لحاظ شده و از انبار کم شده)', 'warn')] : []),
+    ...(r.report && r.report.batches.length ? [periodCard(r.report.batches[r.report.batches.length - 1], 'آخرین دوره')] : []),
+    btn('🛒 ثبت خرید بار', async () => { await send({ action: 'report' }); const b = data.report && data.report.batches; ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو (تومان)']], {}, 'خرید بار جدید', b && b.length ? [periodCard(b[b.length - 1], 'دوره‌ی قبل، قبل از خرید جدید')] : []); })]; }],
   compose: ['ارسال پیام', composeForm],
   customers: ['مشتریان', r => {
     const file = Object.assign(el('input', ''), { type: 'file', accept: '.xlsx,.xls,.csv' }), areas = el('textarea', ''); areas.value = r.areas.join('\n');
     const tr = el('select', ''); [['صنف: از ستون D', ''], ...r.trades.map(t => [t, t])].forEach(([t, v]) => tr.append(new Option(t, v)));
     file.onchange = () => file.files[0] && upload(file.files[0], tr.value);
-    return [btn('➕ مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله (از فهرست)'], ['trade', 'صنف: ' + r.trades.join('، ')]])),
+    return [...r.logins.map(x => card(x.name + ' · ' + x.phone, '🔐 درخواست ورود از گوشی جدید', btn('✓ خودش است، تأیید', () => confirm('با مشتری تماس گرفتید و مطمئنید؟') && send({ action: 'approveLogin', row: x.row })), link('📞 تماس', 'tel:' + x.phone))),
+      btn('➕ مشتری جدید', () => ask('customer', [['phone', 'موبایل'], ['name', 'نام سوپری'], ['area', 'محله (از فهرست)'], ['trade', 'صنف: ' + r.trades.join('، ')]])),
       btn('📞 سفارش تلفنی', () => ask('phoneOrder', [['phone', 'موبایل'], ['qc', 'تعداد کارتن', '1']])), btn('📱 گوشی جدید مشتری', () => ask('reset', [['phone', 'موبایل مشتری']])),
       el('div', 'آپلود گروهی: ستون A موبایل، B نام، C محله یا آدرس کامل، D صنف (بدون ردیف عنوان). اول صنف را انتخاب کنید، بعد فایل را.', 'sec'), tr, file,
       el('div', 'فهرست مناطق (هر خط یک منطقه)', 'sec'), areas, btn('ذخیره‌ی مناطق', () => send({ action: 'areas', text: areas.value }))];
@@ -80,7 +122,9 @@ const forms = {
     const m = r.money;
     return [...(m.profit < 0 ? [el('div', '⚠️ زیان‌ده: ارزش کل کمتر از سرمایه است. برداشت بسته است.', 'warn')] : []),
       card('سرمایه‌ی اصلی: ' + fa(m.principal), 'نقدینگی: ' + fa(m.cash) + ' | انبار: ' + fa(Math.round(m.stockKg)) + ' کیلو، ارزش ' + fa(m.stockValue) + ' | مانده‌ی مشتریان: ' + fa(m.receivable)),
-      card('ارزش کل: ' + fa(m.total), (m.profit < 0 ? 'زیان: ' : 'سود: ') + fa(Math.abs(m.profit)) + ' | قابل برداشت: ' + fa(m.withdrawable)),
+      card('سود فروش قبل از هزینه: ' + fa(m.gross), 'هزینه‌های کار: ' + fa(m.opExpenses) + ' | برداشت‌ها (زندگی، حقوق): ' + fa(m.withdrawn)),
+      card((m.profit < 0 ? 'زیان خالص: ' : 'سود خالص: ') + fa(Math.abs(m.profit)), 'ارزش کل: ' + fa(m.total) + ' | قابل برداشت: ' + fa(m.withdrawable) + (m.profit < 0 ? ' — تا جبران هزینه‌ها از فروش، برداشت بسته است' : '')),
+      ...(r.report ? [el('div', 'سود و زیان هر دوره‌ی خرید', 'sec'), ...r.report.batches.slice().reverse().map(b => periodCard(b, 'دوره')), el('div', 'سود و زیان ماهانه', 'sec'), ...r.report.months.slice().reverse().map(m => card(m.name + ' | ' + (m.profit < 0 ? 'زیان ' : 'سود ') + fa(Math.abs(m.profit)) + ' تومان', 'فروش ' + fa(m.revenue) + ' − بهای کالا ' + fa(m.cogs) + ' − کسری وزن ' + fa(m.shrink) + ' − هزینه‌ها ' + fa(m.expenses) + ' | شکسته‌های برگشتی ' + fa(m.cut) + ' | برداشت ' + fa(m.withdrawn)))] : []),
       btn('واریز سرمایه', () => ask('money', [['amount', 'مبلغ']], { kind: 'سرمایه', text: 'سرمایه' })),
       btn('هزینه‌ی کار (حمل، …)', () => ask('money', [['text', 'شرح هزینه'], ['amount', 'مبلغ']], { kind: 'عملیاتی' })),
       btn('برداشت از سود (زندگی، حقوق)', () => ask('money', [['text', 'شرح (زندگی، حقوق ویزیتور، راننده…)'], ['amount', 'مبلغ']], { kind: 'برداشت' }))];
@@ -93,16 +137,19 @@ function beep() {
   try { audio = audio || new AudioContext(); const o = audio.createOscillator(); o.frequency.value = 880; o.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.4); navigator.vibrate?.([200, 100, 200]); } catch (e) {}
 }
 function watch(r) {
-  const ids = new Set([...r.orders.map(x => 'o' + x.id), ...r.claims.map(x => 'c' + x.row)]);
-  if (known) { const fresh = [...ids].filter(i => !known.has(i)); if (fresh.length) { beep(); toast('🔔 ' + (fresh.some(i => i[0] === 'o') ? 'سفارش جدید' : 'اعلام پرداخت جدید')); } }
+  const ids = new Set([...r.orders.map(x => 'o' + x.id), ...r.claims.map(x => 'c' + x.row), ...r.logins.map(x => 'l' + x.row)]);
+  if (known) { const fresh = [...ids].filter(i => !known.has(i)); if (fresh.length) { beep(); toast('🔔 ' + (fresh.some(i => i[0] === 'o') ? 'سفارش جدید' : fresh.some(i => i[0] === 'l') ? 'درخواست ورود گوشی جدید' : 'اعلام پرداخت جدید')); } }
   known = ids;
 }
 function draw(r) {
   data = r; watch(r); const m = r.money;
-  $('top').replaceChildren(stat('نقدینگی', m.cash), stat('انبار (کارتن)', r.stock), stat(m.profit < 0 ? 'زیان' : 'سود', Math.abs(m.profit), m.profit < 0));
-  $('tiles').replaceChildren(tile('سفارش باز', fa(r.orders.length), () => show('orders')), tile('تأیید پرداخت', fa(r.claims.length), () => show('claims')), tile('بدهکاران', fa(r.debts.length), () => show('debts')),
-    tile('خرید بار', '🛒', () => ask('buy', [['cartons', 'تعداد کارتن'], ['weight', 'وزن کل (کیلو)'], ['price', 'قیمت خرید هر کیلو']])), tile('مشتریان', fa(r.customers), () => show('customers')), tile('صف پیامک', fa(r.smsPending), () => show('sms')),
-    tile('ارسال پیام', '✉️', () => show('compose')), tile('قیمت روز', fa(r.price.cash), () => ask('settings', [['cash', 'قیمت نقدی (هر کیلو)', r.price.cash], ['diff', 'سقف افزایش تأخیر (هر کیلو)', r.price.diff], ['avg', 'میانگین وزن کارتن', r.price.avg], ['card', 'شماره کارت', r.price.card], ['step', 'افزایش روزانه (هر کیلو)', r.price.step], ['grace', 'روز مهلت نقدی', r.price.grace]])), tile('سرمایه و سود', '💰', () => show('money')));
+  const lastStat = (t, txt, neg) => { const d = el('div', t, neg ? 'neg' : ''); d.prepend(el('b', txt)); return d; };
+  $('top').replaceChildren(stat('نقدینگی', m.cash), lastStat('انبار', fa(r.stock) + ' کارتن | ' + fa(Math.round(m.kgLeft)) + ' کیلو'), stat(m.profit < 0 ? 'زیان خالص' : 'سود خالص', Math.abs(m.profit), m.profit < 0));
+  $('tiles').replaceChildren(tile('سفارش باز', fa(r.orders.length), () => show('orders')), tile('بدهکاران', fa(r.debts.length), () => show('debts')), tile('انبار و خرید', fa(r.stock), async () => { await send({ action: 'report' }); show('stock'); }),
+    tile('مشتریان', fa(r.customers), () => show('customers')), tile('صف پیامک', fa(r.smsPending), () => show('sms')), tile('ارسال پیام', '✉️', () => show('compose')),
+    tile('قیمت روز', fa(r.price.cash), () => ask('settings', [['cash', 'قیمت هر کیلو (تومان)', r.price.cash]], {}, 'قیمت روز')),
+    tile('سرمایه و سود', '💰', async () => { await send({ action: 'report' }); show('money'); }),
+    tile('تنظیمات', '⚙️', () => ask('settings', [['card', 'شماره کارت', r.price.card], ['step', 'افزایش روزانهٔ تأخیر (تومان در کیلو)', r.price.step], ['diff', 'حداکثر افزایش تأخیر (تومان در کیلو)', r.price.diff], ['grace', 'روز مهلت بدون افزایش', r.price.grace], ['wbase', 'عدد ثابت وزن هر کارتن (مثلاً ۱۲)', r.price.wbase]], {}, 'تنظیمات')));
   if (!$('view').hidden && lists[current]) show(current);
 }
 $('close').onclick = () => $('view').hidden = true;
