@@ -30,7 +30,9 @@ input,select{width:100%;margin:5px 0;background:#fffdf6;color:#14261d}[hidden]{d
 <div class="r"><button id="go"></button></div>
 <div id="open" hidden><span id="pre"></span><br><button id="cancel">لغو سفارش</button></div>
 <p id="stale" style="text-align:center;font-size:12px;margin:4px;color:#ffd451">⏳ قیمت‌ها در حال به‌روزرسانی…</p><p id="balline"></p><p id="bal"></p><div class="r"><button id="copy">کپی کارت</button><button id="claim">پرداخت کردم</button><button id="hist">گردش حساب</button></div>
-<div id="led" hidden></div><div id="tbox" hidden><div><span id="tfull"></span><br><button id="tclose">متوجه شدم 🙏</button></div></div></section><p id="msg" role="status"></p></main>
+<button id="invite" style="width:100%;margin:4px 0">🤝 معرفی دوستان و تخفیف</button>
+<div id="led" hidden></div><div id="tbox" hidden><div><span id="tfull"></span><br><canvas id="qrc" hidden style="width:200px;height:200px;image-rendering:pixelated;display:block;margin:8px auto;border-radius:10px"></canvas><button id="copyRef" hidden>کپی لینک</button> <button id="tclose">متوجه شدم 🙏</button></div></div></section><p id="msg" role="status"></p></main>
+<script src="qr.js"></script>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
 const $ = id => document.getElementById(id), fa = n => Number(n).toLocaleString('fa-IR');
@@ -92,9 +94,9 @@ function draw() {
   $('stale').hidden = fresh; $('go').disabled = !!o || !fresh; $('go').textContent = o ? 'چشم، تو راهیم' : '🚚 بیار! (' + fa(n) + ' کارتن)';
   $('open').hidden = !o; $('cancel').hidden = !o;
   if (o) {
-    const bal = s.balance, t = o.est;
+    const bal = s.balance, t0 = o.est, cr = Math.min(s.credit || 0, t0), t = t0 - cr;
     $('pre').textContent = 'پیش‌فاکتور\n' + (o.qc > 0 ? 'نقدی ' + fa(o.qc) + ' کارتن: ' + fa(o.eC) + '\n' : '') + (o.qd > 0 ? 'اعتباری ' + fa(o.qd) + ' کارتن: ' + fa(o.eD) + '\n' : '') +
-      (o.cut > 0 ? 'کسر شکسته: ' + fa(o.cut) + '\n' : '') + 'جمع این فاکتور: ' + fa(t) + (bal > 0 ? '\nمانده قبلی: ' + fa(bal) + '\nمانده کل: ' + fa(bal + t) : '') +
+      (o.cut > 0 ? 'کسر شکسته: ' + fa(o.cut) + '\n' : '') + 'جمع این فاکتور: ' + fa(t0) + (cr > 0 ? '\nتخفیف معرفی: −' + fa(cr) + '\nپس از تخفیف: ' + fa(t) : '') + (bal > 0 ? '\nمانده قبلی: ' + fa(bal) + '\nمانده کل: ' + fa(bal + t) : '') +
       '\nکارت: ' + s.card + ' (فاطمه رحمتی، کشاورزی)';
   }
   const last = s.ledger[s.ledger.length - 1];
@@ -145,10 +147,17 @@ function numDialog(title, def) {
   });
 }
 $('more').onclick = () => {
+  $('copyRef').hidden = true; $('qrc').hidden = true;
   $('tfull').textContent = '🌹 مشتری عزیز، قیمت ما رقابتی است اما نسیه‌ی طولانی برایمان ممکن نیست 🙏\n✅ سفارش تا ۱ کارتن: مهلت تسویه ' + fa(s.grace) + ' روز.\n✅ بیش از ۱ کارتن: نصف مبلغ هنگام تحویل و نصف دیگر تا ' + fa(s.grace) + ' روز.\nمرغدار دیگر به ما نسیه نمی‌دهد و ما هر روز باید نقد خرید کنیم؛ اگر سرمایه‌ی ما برنگردد، تأمین بار همه‌ی همکاران متوقف می‌شود 😔\nبرای بار بعدی، مانده‌ی قبلی باید تسویه شده باشد؛ چه سفارش جدید بدهید چه ندهید ❤️\nاز روز ' + fa(s.grace + 1) + '، ' + fa(s.step) + ' تومان به هر کیلو اضافه می‌شود و هر روز ' + fa(s.step) + ' تومان بیشتر تا سقف ' + fa(s.diff) + ' تومان در روز ' + fa(s.grace + s.diff / s.step) + '، تا نوسان بازار پوشش داده شود 📈\nسپاس از همراهی‌تان 🌹';
   $('tbox').hidden = false;
 };
-$('tclose').onclick = () => $('tbox').hidden = true;
+$('tclose').onclick = () => { $('tbox').hidden = true; $('copyRef').hidden = true; $('qrc').hidden = true; };
+$('copyRef').onclick = () => navigator.clipboard.writeText(s.refLink).then(() => $('msg').textContent = 'لینک معرفی کپی شد ✓');
+$('invite').onclick = () => {
+  $('tfull').textContent = '🤝 دوستان کاسب‌تان را به منفرد معرفی کنید!\nلینک مخصوص شما:\n' + s.refLink + '\nهر کس با این لینک ثبت‌نام کند و خرید کند، تا وقتی خرید می‌کند کیلویی ' + fa(s.refrate) + ' تومان تخفیف برای فاکتور بعدی شما ذخیره می‌شود (بعد از تسویه‌ی او) 🎁\nمعرفی‌شده‌های شما: ' + fa(s.refCount) + ' نفر | تخفیف قابل استفاده: ' + fa(s.credit || 0) + ' تومان 🌹';
+  $('copyRef').hidden = false; $('tbox').hidden = false;
+  try { drawQR($('qrc'), s.refLink, 5); $('qrc').hidden = false; } catch (e) {}
+};
 $('hist').onclick = () => $('led').hidden = !$('led').hidden;
 $('led').onclick = e => { if (e.target.tagName === 'BUTTON') $('led').hidden = true; };
 if (!matchMedia('(display-mode: standalone)').matches) document.addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });

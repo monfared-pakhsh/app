@@ -1,0 +1,38 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>صفحه‌ی کارمند منفرد</title>
+<style>*{box-sizing:border-box;font-family:Vazirmatn,Tahoma,sans-serif}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#06150f;color:#fff}
+main{width:min(100% - 12px,390px);padding:14px;margin:6px 0;border-radius:30px;background:radial-gradient(circle at 85% 0,#2f7a57,#0d291d 70%)}
+h1{font-size:17px;margin:0 0 8px}input,button{border:0;border-radius:14px;padding:11px;font-size:14px;font-weight:800;width:100%;margin:4px 0}input{background:#fffdf6;color:#14261d}button{background:#ffc22e;color:#231a00}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.g div{background:#fffdf6;color:#14261d;border-radius:16px;padding:8px 2px;text-align:center;font-size:11px}.g b{display:block;font-size:15px}
+.i{background:#fffdf6;color:#14261d;border-radius:14px;padding:9px;margin:6px 0;font-size:12px;line-height:1.8}[hidden]{display:none!important}#msg{text-align:center;font-size:12px;min-height:16px}</style></head><body><main>
+<h1>صفحه‌ی کارمند · پخش منفرد</h1>
+<section id="login"><input id="phone" type="tel" inputmode="numeric" placeholder="شماره موبایل"><input id="code" type="tel" inputmode="numeric" placeholder="کد ورود (از مدیر بگیرید)"><button id="go">ورود</button></section>
+<section id="dash" hidden><p id="who"></p><div class="g" id="stats"></div>
+<p id="linkBox"><button id="copy">کپی لینک معرفی من</button><canvas id="qrc" style="width:200px;height:200px;image-rendering:pixelated;display:block;margin:8px auto;border-radius:10px"></canvas><small>این QR را به مشتری نشان دهید تا با دوربین اسکن کند.</small></p><div id="lines"></div></section><p id="msg"></p></main>
+<script src="qr.js"></script>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbw6cxj3h1oS7vKTGWLHfhcmL3Oo-FM9Ts8GMHMBv94vsaHd3qJaUKxKWpVAzu_X6EU7/exec';
+const $ = id => document.getElementById(id), fa = n => Number(n).toLocaleString('fa-IR');
+const L = v => String(v).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/\D/g, '');
+let me = JSON.parse(localStorage.getItem('staff') || 'null'), data;
+const post = d => fetch(API, { method: 'POST', body: JSON.stringify(d) }).then(r => r.json());
+const el = (t, x, c) => Object.assign(document.createElement(t), { textContent: x, className: c || '' });
+async function load() {
+  try {
+    const r = await post({ action: 'staffState', ...me }); if (r.error) { if (/وارد/.test(r.error)) { localStorage.removeItem('staff'); me = null; draw(); } throw new Error(r.error); }
+    data = r; draw(); $('msg').textContent = '';
+  } catch (e) { $('msg').textContent = e.message === 'Failed to fetch' ? 'اینترنت را بررسی کنید' : e.message; }
+}
+function draw() {
+  $('login').hidden = !!me; $('dash').hidden = !me || !data; if (!me || !data) return;
+  $('who').textContent = '🌹 ' + data.name + ' · ' + data.role + ' · کد شما ' + data.code;
+  const st = [['پورسانت کل', data.earned], ['پرداخت‌شده', data.paid], ['قابل پرداخت', data.payable]].map(([t, n]) => { const d = el('div', t); d.prepend(el('b', fa(n))); return d; });
+  $('stats').replaceChildren(...st); $('linkBox').hidden = data.role === 'راننده'; if (data.role !== 'راننده') try { drawQR($('qrc'), data.link, 5); } catch (e) {}
+  $('lines').replaceChildren(el('p', 'پورسانت‌ها بعد از تسویه‌ی مشتری قابل پرداخت می‌شوند' + (data.role !== 'راننده' ? ' | مشتریان معرفی‌شده‌ی شما: ' + fa(data.customers) : '')), ...data.lines.map(x => el('div', new Date(x.date).toLocaleDateString('fa-IR') + ' | ' + x.customer + ' | ' + x.role + ' | ' + fa(x.kg) + ' کیلو × ' + fa(x.rate) + ' | تسویه ' + fa(x.settled) + '٪ ← ' + fa(x.amount) + ' تومان', 'i')));
+}
+$('go').onclick = async () => {
+  try { const phone = L($('phone').value), r = await post({ action: 'staffLogin', phone, code: L($('code').value) }); if (r.error) throw new Error(r.error);
+    me = { phone, token: r.token }; localStorage.setItem('staff', JSON.stringify(me)); load(); } catch (e) { $('msg').textContent = e.message; }
+};
+$('copy').onclick = () => navigator.clipboard.writeText(data.link).then(() => $('msg').textContent = 'لینک کپی شد ✓');
+if (me) load(); setInterval(() => { if (me && !document.hidden) load(); }, 60000);
+</script></body></html>
